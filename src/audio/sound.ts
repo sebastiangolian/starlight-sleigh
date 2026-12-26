@@ -21,6 +21,9 @@ export const starPitch = (chord: Chord, streak: number): number => tonesFrom(cho
 /** Volumes of the two groups. The music leads, the game plays along. */
 const MUSIC = 0.9;
 const EFFECTS = 0.55;
+/** Of two who fly side by side: how loud each is, and how far to the side. */
+const EACH_OF_TWO = 0.62;
+const ASIDE = 0.6;
 /** What the steps of the settings mean, from silence to loud. */
 const STEPS = [0, 0.22, 0.5, 1] as const;
 
@@ -34,6 +37,9 @@ export class Sound {
   private context: AudioContext | null = null;
   private music!: GainNode;
   private effects!: GainNode;
+  /** Where the effects of this moment go: to everybody, or to one side. */
+  private out!: GainNode;
+  private readonly sides: [GainNode | null, GainNode | null] = [null, null];
   private room!: ConvolverNode;
   private noise!: AudioBuffer;
   private wind!: { gain: GainNode; filter: BiquadFilterNode };
@@ -106,9 +112,32 @@ export class Sound {
     this.howl.filter.frequency.setTargetAtTime(330 + howl * 420, now, 0.3);
   }
 
-  react(event: FlightEvent): void {
+  private sideOf(player: 0 | 1): GainNode {
+    const context = this.context!;
+    const known = this.sides[player];
+    if (known) return known;
+    const side = context.createGain();
+    side.gain.value = EACH_OF_TWO;
+    // Older browsers know no sides.
+    const panner = context.createStereoPanner?.();
+    if (panner) {
+      panner.pan.value = player ? ASIDE : -ASIDE;
+      side.connect(panner).connect(this.effects);
+    } else side.connect(this.effects);
+    this.sides[player] = side;
+    return side;
+  }
+
+  /** `player`: one of two who fly side by side. Each is heard from the own side, and both together are not louder than one. */
+  react(event: FlightEvent, player?: 0 | 1): void {
     if (!this.context) return;
-    const now = this.context.currentTime;
+    this.out = player === undefined ? this.effects : this.sideOf(player);
+    this.tell(event);
+    this.out = this.effects;
+  }
+
+  private tell(event: FlightEvent): void {
+    const now = this.context!.currentTime;
     switch (event.type) {
       case 'throw':
         this.hiss(now, 0.22, 700, 2200, 0.16);
@@ -260,7 +289,7 @@ export class Sound {
     limit.curve = Float32Array.from({ length: 1025 }, (_, i) => Math.tanh((i / 512 - 1) * 2));
     master.connect(half).connect(limit).connect(context.destination);
     this.music = context.createGain();
-    this.effects = context.createGain();
+    this.effects = this.out = context.createGain();
     this.music.gain.value = this.effects.gain.value = 0;
     this.music.connect(master);
     this.effects.connect(master);
@@ -344,7 +373,7 @@ export class Sound {
 
   /** Bells running up the chord that sounds now. */
   private chime(at: number, lowest: number, count: number, volume: number, length: number, gap = 0.06): void {
-    tonesFrom(this.chord(at), lowest, count).forEach((pitch, i) => this.bell(at + i * gap, pitch, volume, length, this.effects));
+    tonesFrom(this.chord(at), lowest, count).forEach((pitch, i) => this.bell(at + i * gap, pitch, volume, length, this.out));
   }
 
   private envelope(at: number, volume: number, length: number, to: AudioNode, attack = 0.004): GainNode {
@@ -376,7 +405,7 @@ export class Sound {
   }
 
   /** One short, round tone. */
-  private ping(at: number, pitch: number, volume: number, to: AudioNode = this.effects): void {
+  private ping(at: number, pitch: number, volume: number, to: AudioNode = this.out): void {
     this.wave(at, 'sine', frequency(pitch), 0.3, this.envelope(at, volume, 0.3, to, 0.008));
     this.wave(at, 'triangle', frequency(pitch - 12), 0.22, this.envelope(at, volume * 0.4, 0.22, to, 0.008));
   }
@@ -413,11 +442,11 @@ export class Sound {
   }
 
   private tone(at: number, hertz: number, volume: number, length: number, type: OscillatorType, end?: number): void {
-    this.wave(at, type, hertz, length, this.envelope(at, volume, length, this.effects, 0.01), end);
+    this.wave(at, type, hertz, length, this.envelope(at, volume, length, this.out, 0.01), end);
   }
 
   private thump(at: number, volume: number, from: number, to: number): void {
-    this.wave(at, 'sine', from, 0.28, this.envelope(at, volume, 0.28, this.effects), to);
+    this.wave(at, 'sine', from, 0.28, this.envelope(at, volume, 0.28, this.out), to);
   }
 
   private hiss(at: number, length: number, from: number, to: number, volume: number): void {
@@ -428,7 +457,7 @@ export class Sound {
     filter.Q.value = 1.1;
     filter.frequency.setValueAtTime(from, at);
     filter.frequency.exponentialRampToValueAtTime(to, at + length);
-    source.connect(filter).connect(this.envelope(at, volume, length, this.effects, 0.02));
+    source.connect(filter).connect(this.envelope(at, volume, length, this.out, 0.02));
     source.start(at, Math.random());
     source.stop(at + length + 0.02);
   }
