@@ -39,7 +39,7 @@ import { Visit } from './visit';
 import { Awake } from './ui/awake';
 import { PRESS, ROLES } from './ui/hints';
 import { Hud } from './ui/hud';
-import { PATIENCE, viewAt } from './ui/onlooker';
+import { Onlooker } from './ui/onlooker';
 import { Orbit, type OrbitStep } from './ui/orbit';
 import { Menus, type Action } from './ui/menus';
 import type { WishState } from './ui/panels/parts';
@@ -54,11 +54,6 @@ const ENDING = { arrived: 6.4, lost: 1.8 };
 const READY = 1.8;
 /** What is left of that time when a new keepsake is hung on the tree. */
 const HUNG = ENDING.arrived - HANGING;
-
-const swallow = (event: Event): void => {
-  event.preventDefault();
-  event.stopImmediatePropagation();
-};
 
 /** Connects the rules, the picture and the menus, and runs the clock. */
 export class Game {
@@ -78,6 +73,12 @@ export class Game {
   private readonly padMenu = new PadMenu();
   private readonly awake = new Awake();
   private readonly post: Post;
+  /** Before all others that listen to keys and touches. */
+  private readonly onlooker = new Onlooker((touched) => {
+    if (touched) this.sound.unlock();
+    this.flight = this.demo();
+    this.enter('title');
+  });
   private time = 0;
   private last = 0;
   private wait = 0;
@@ -130,22 +131,12 @@ export class Game {
   /** The scene shows a sleigh or a team that is not there yet. */
   private previewing = false;
 
-  /** Nobody has touched anything for a while: the menu makes room, and the sleigh flies through all lands. Seconds since then. */
-  private watching: number | null = null;
-  /** Seconds since anything was touched. */
-  private untouched = 0;
-  /** The event that still belongs to the touch which brought the menu back. */
-  private rest = '';
-
   constructor(
     root: HTMLElement,
     /** Overrides the saved choice. */
     private readonly forced?: QualityName,
   ) {
     this.pace = new Pace(this.startQuality());
-    // Before everybody else: the touch that brings the menu back does nothing more.
-    for (const type of ['pointerdown', 'keydown', 'keyup', 'click', 'wheel'] as const) window.addEventListener(type, (event) => this.wake(event), { capture: true });
-    window.addEventListener('pointermove', ({ movementX, movementY }) => Math.abs(movementX) + Math.abs(movementY) > 2 && this.wake(), { capture: true });
     this.surface = document.createElement('canvas');
     this.surface.className = 'scene';
     // The scene is a picture; everything it tells is also in the display and the panels.
@@ -196,7 +187,7 @@ export class Game {
       this.frameSleigh();
     });
     document.addEventListener('visibilitychange', () => {
-      this.wake();
+      this.onlooker.wake();
       if (document.hidden) this.pause();
       else this.turnDay();
       // Whoever closes the game while the tree lights up keeps the night: the result is what saves it.
@@ -230,7 +221,7 @@ export class Game {
 
   /** An app that was left open for days still shows the flight and the row of that day. */
   private turnDay(): void {
-    if (this.watching === null && PLACES[this.state].dated && this.shownDay !== dayOf(new Date())) this.enter(this.state);
+    if (!this.onlooker.isWatching && PLACES[this.state].dated && this.shownDay !== dayOf(new Date())) this.enter(this.state);
   }
 
   /** Another tab went on; this one must not write over it with what it remembers. */
@@ -720,40 +711,13 @@ export class Game {
 
   /** The title is left alone, so it becomes a window to look out of. Tests need not wait for it. */
   watch(): void {
-    if (this.state !== 'title' || this.watching !== null) return;
-    this.watching = 0;
+    if (this.state !== 'title' || this.onlooker.isWatching) return;
+    this.onlooker.start();
     const seed = Date.now() % 1e6;
     this.flight = new Flight(quietNight(seed), seed, RULES.gentle);
     this.stage.show(this.flight);
-    document.body.dataset.watching = '';
     // Only for somebody who has made a picture of it; a phone that was put aside may sleep.
     void this.awake.keep(isFull());
-  }
-
-  /** Somebody is there again. */
-  private wake(event?: Event): void {
-    this.untouched = 0;
-    // The rest of the touch or the key that brought the menu back: some browsers press a button when Space goes up.
-    if (event && event.type === this.rest) {
-      this.rest = '';
-      return swallow(event);
-    }
-    if (event && event.type !== 'keyup') this.rest = '';
-    if (this.watching === null) return;
-    if (event) {
-      swallow(event);
-      this.sound.unlock();
-    }
-    this.rest = event?.type === 'pointerdown' ? 'click' : event?.type === 'keydown' ? 'keyup' : '';
-    this.flight = this.demo();
-    this.enter('title');
-  }
-
-  private stopWatching(): void {
-    if (this.watching === null) return;
-    this.watching = null;
-    delete document.body.dataset.watching;
-    void this.awake.keep(false);
   }
 
   /** The player's own tree at home. It gets its lights piece by piece. */
@@ -794,8 +758,7 @@ export class Game {
     surface.dataset.active = String(state === 'flying' || state === 'ending');
     // Behind an open panel nothing can be focused.
     hud.element.inert = state !== 'flying';
-    this.stopWatching();
-    this.untouched = 0;
+    this.onlooker.stop();
     void this.awake.keep(state === 'flying');
     this.sound.hush(this.still);
     this.sides.show(hud.element, !this.idle && state !== 'camera' && state !== 'duel', state === 'flying');
@@ -998,9 +961,7 @@ export class Game {
       this.orbit.push(x, -y, closer, dt);
     }
     if (move || press || back || start) {
-      const wasWatching = this.watching !== null;
-      this.wake();
-      if (wasWatching) return;
+      if (this.onlooker.wake()) return this.sound.unlock();
     }
     if (press || back || start) this.sound.unlock();
     if (move || press || back || start) this.input.use('pad');
@@ -1041,10 +1002,10 @@ export class Game {
       for (let i = 0; i < steps; i++) this.step(dt / steps);
     }
     const playing = this.state === 'flying' || this.state === 'paused';
-    this.stage.view = this.watching !== null ? viewAt(this.watching, this.stage.still) : this.orbit.follow(dt);
+    this.stage.view = this.onlooker.view(this.stage.still) ?? this.orbit.follow(dt);
     this.stage.render(this.time, this.still || waits ? 0 : dt, playing);
     const flying = this.state === 'flying';
-    if (flying || this.watching !== null) this.sound.play(SONGS[landAt(this.flight.night, this.flight.s).land]);
+    if (flying || this.onlooker.isWatching) this.sound.play(SONGS[landAt(this.flight.night, this.flight.s).land]);
     this.sound.air(flying ? this.flight.speed : 0, flying ? this.flight.gust : 0, flying ? this.stage.storm : 0);
     this.sound.energy = !flying ? 0 : this.flight.giant ? 1 : (this.flight.multiplier - 1) / 4;
     const count = flying ? Math.ceil((this.hold / READY) * 3) : 0;
@@ -1084,11 +1045,10 @@ export class Game {
     const { flight } = this;
     if (PLACES[this.state].tree) return;
     if (this.idle) {
-      if (this.watching !== null) this.watching += dt;
-      else if ((this.untouched += dt) > PATIENCE) this.watch();
+      if (this.state === 'title' && this.onlooker.wait(dt)) this.watch();
       flight.step(autopilot(flight), dt);
       // Whoever looks on sees a flight that never ends.
-      if (this.watching !== null) flight.hearts = flight.rules.hearts;
+      if (this.onlooker.isWatching) flight.hearts = flight.rules.hearts;
       for (const event of flight.drainEvents()) this.stage.react(event);
       if (flight.phase !== 'flying') this.flight = this.demo();
       return;
