@@ -36,8 +36,10 @@ export const cards = ({ nights: progress, settings, daily, ...saved }: Saved, to
   };
   /** With three stars there is still somebody to beat. */
   const ahead = (id: string): string | null => {
-    if (progress[id]?.rating !== 3 || settings.level !== 'classic') return null;
-    const next = nextOpponent(id, progress[id]!.classic);
+    const { level } = settings;
+    // On Daring first comes the crown.
+    if (level === 'gentle' || (level === 'daring' ? !progress[id]?.crown : progress[id]?.rating !== 3)) return null;
+    const next = nextOpponent(id, progress[id]![level], level);
     return next ? `To beat: ${next.name}, ${number.format(next.points)}` : 'Nobody is better than you here.';
   };
   // The way on is said once. The nights after it have the same way, and only their names stand there.

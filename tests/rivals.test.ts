@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { dailyFlight } from '../src/game/daily';
 import { CHUNK, Course } from '../src/game/course';
 import type { Trace } from '../src/game/trace';
-import { NIGHTS } from '../src/game/nights';
+import { daringNight, NIGHTS } from '../src/game/nights';
 import { flightOf, nextOpponent, opponentsOf, opponentsOver } from '../src/game/rivals';
 
 it.each(NIGHTS)('three opponents fly over $name, each better than the one before, as well as it is written', (night) => {
@@ -14,6 +14,15 @@ it.each(NIGHTS)('three opponents fly over $name, each better than the one before
   const [first, second, third] = opponents.map(({ points }) => points) as [number, number, number];
   expect(first * 1.1).toBeLessThan(second);
   expect(second * 1.2).toBeLessThan(third);
+});
+
+it.each(NIGHTS)('two of them fly over the daring $name too, as well as it is written', (night) => {
+  const opponents = opponentsOf(night.id, 'daring');
+  expect(opponents.map(({ name }) => name)).toEqual(['Mrs. Claus', 'the North Wind']);
+  const flown = opponents.map((opponent) => flightOf(daringNight(night), opponent).total);
+  flown.forEach((total, i) => expect(Math.abs(total / opponents[i]!.points - 1), `${flown}`).toBeLessThan(0.005));
+  expect(opponents[0]!.points * 1.2).toBeLessThan(opponents[1]!.points);
+  expect(nextOpponent(night.id, opponents[0]!.points + 1, 'daring')!.name).toBe('the North Wind');
 });
 
 it('the next one is the first above the own best score', () => {
