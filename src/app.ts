@@ -867,7 +867,7 @@ export class Game {
     } else if (state === 'gather') {
       menus.gather(this.saved.players, this.saved.courses, Party.read(this.saved.party));
     } else if (state === 'turn') {
-      menus.turn(this.party!);
+      menus.turn(this.party!, this.input.device);
     } else if (state === 'duel') {
       menus.duel(this.duel!, this.sides.won, this.sides.colors, this.saved.valleys);
     } else if (state === 'paused' && this.duel) {

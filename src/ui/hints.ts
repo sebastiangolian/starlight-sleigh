@@ -27,6 +27,11 @@ const HINTS: Record<Device, { steer: string; throw: string }> = {
   pad: { steer: 'The left stick steers', throw: 'Press A to throw a present' },
 };
 
+/** For somebody who sits down for the first time. */
+export const howToFly = (device: Device, gentle: boolean): string => `${HINTS[device].steer}, and ${gentle ? 'Santa throws the presents' : lower(HINTS[device].throw)}.`;
+
+const lower = (text: string): string => `${text[0]!.toLowerCase()}${text.slice(1)}`;
+
 /** Long enough to read it twice; then the view is free again. */
 const HINT_TIME = 4;
 /** Flights on which the blue stars are explained, unless somebody catches a whole trail before. */

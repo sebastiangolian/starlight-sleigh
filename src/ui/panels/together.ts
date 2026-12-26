@@ -1,5 +1,7 @@
 import { FEWEST_PLAYERS, MOST_PLAYERS, PLAYER_NAME, type Party, type Player } from '../../game/party';
 import { HASTIEST, MATCH, type Duel } from '../../game/duel';
+import type { Device } from '../../input';
+import { howToFly } from '../hints';
 import { icons } from '../icons';
 import { escape } from '../text';
 import { RATING_STEPS } from '../../game/rating';
@@ -91,7 +93,7 @@ export const duo = ({ racers, flights, pair, night }: Duel, colors: readonly [st
 };
 
 /** Between two flights of an evening together, and at its end. */
-export const turn = (party: Party): string => {
+export const turn = (party: Party, device: Device): string => {
   const { players, last, standings, over, winners, nights } = party;
   const name = (player: number): string => escape(players[player]!.name);
   const points = (value: number): string => number.format(value);
@@ -126,6 +128,7 @@ export const turn = (party: Party): string => {
       <h2 id="panel-title">${last ? `${name(last.player)}: ${points(last.points)} points` : `${next} begins`}</h2>
       ${last ? list : `<p>${party.night.hint}</p>`}
       <p>${last ? `Now pass it on to <strong>${next}</strong>. ${fresh ? `The next course is ${party.night.name}.` : party.leader ? `${name(party.leader.player)} leads here with ${points(party.leader.trace.total)}.` : ''}` : 'Nobody has flown this course before.'}</p>
+      ${party.hasFlown(party.turn) || party.round ? '' : `<p class="small">${howToFly(device, players[party.turn]!.gentle)}</p>`}
       <div class="buttons">
         <button type="button" class="main-button" data-action="ready" data-focus>${icons.play} ${next} is ready</button>
         ${last ? '<button type="button" data-action="end-party">End the game</button>' : '<button type="button" data-action="gather">Change the players</button>'}
