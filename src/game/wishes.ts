@@ -105,8 +105,14 @@ export const WISH_COUNT = Object.values(WISHES).flat().length;
 
 export const wishesOf = (nightId: string): readonly Wish[] => WISHES[nightId] ?? [];
 
+/** Wishes that need a hand that throws. Everything else is steered. */
+const THROWN: ReadonlySet<Measure> = new Set<Measure>(['row', 'perfects', 'golds', 'friends', 'drifts', 'feasts', 'trains', 'strokes']);
+
+/** Where Santa steers, nobody gets a letter granted for how well he does it. */
+const isOut = ({ measure }: Wish, { rules }: Flight): boolean => rules.steered === true && !THROWN.has(measure);
+
 /** How far a flight has come, never more than the goal. */
-export const progressOf = (wish: Wish, flight: Flight): number => Math.min(wish.goal, MEASURES[wish.measure](flight));
+export const progressOf = (wish: Wish, flight: Flight): number => isOut(wish, flight) ? 0 : Math.min(wish.goal, MEASURES[wish.measure](flight));
 
 /** Reached for good, even while the flight goes on. */
 export const isSure = (wish: Wish, flight: Flight): boolean => !AT_HOME.has(wish.measure) && progressOf(wish, flight) === wish.goal;
@@ -154,6 +160,7 @@ const NOW: Partial<Record<Measure, (flight: Flight) => number>> = { row: (flight
 
 /** Cannot come true on this flight any more. Says so only when nothing that is still ahead could change it. */
 export const isLost = (wish: Wish, flight: Flight): boolean => {
+  if (isOut(wish, flight)) return true;
   const { measure, goal } = wish;
   const has = progressOf(wish, flight);
   return has < goal && (NOW[measure]?.(flight) ?? has) + LEFT[measure](flight) < goal;

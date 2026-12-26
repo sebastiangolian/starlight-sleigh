@@ -78,6 +78,13 @@ describe('one button', () => {
       plugIn(pad({ button }));
       expect(input.read().throwing, String(button)).toBe(throws);
     }
+    // A finger that rests on one button does not swallow the others.
+    const both = pad({ button: 4 });
+    plugIn(both);
+    input.read();
+    both.buttons[0]!.pressed = true;
+    expect(input.read().throwing).toBe(true);
+    expect(input.read().throwing).toBe(false);
   });
 });
 

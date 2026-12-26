@@ -82,7 +82,7 @@ export const duo = ({ racers, flights, pair, night }: Duel, colors: readonly [st
       <h2 id="panel-title">${['Dawn came too soon', 'The tree is glowing', 'A bright Christmas', 'Every window is singing'][pair.rating]!}</h2>
       ${rating(pair.rating)}
       <p>Together you delivered ${pair.delivered} of ${pair.targets} presents${pair.golds ? ` and found ${pair.shared} of ${pair.golds} golden chimneys` : ''}.${more ? ` ${more} more for ${pair.rating ? 'the next' : 'the first'} star.` : ''}</p>
-      <p class="wins">${pair.rating === 3 && valley <= HASTIEST ? 'The next valley is faster.' : pair.rating ? 'Three stars lead to a faster valley.' : valley > 1 ? 'The next valley is a little slower.' : 'Try again: every present counts.'}${furthest > 1 ? ` Your furthest: valley <strong>${furthest}</strong>.` : ''}</p>
+      <p class="wins">${pair.rating === 3 ? (valley <= HASTIEST ? 'The next valley is faster.' : 'No valley is faster than this one!') : pair.rating === 2 ? (valley <= HASTIEST ? 'Three stars lead to a faster valley.' : 'This is the fastest valley of all.') : valley > 1 ? 'The next valley is a little slower.' : 'Try again: every present counts.'}${furthest > 1 ? ` Your furthest: valley <strong>${furthest}</strong>.` : ''}</p>
       <ul class="standings" aria-label="What each has delivered">${racers.map(({ name }, i) => `<li><i></i><span><u class="own" style="--own: ${colors[i]}"></u>${escape(name)}</span><b>${flights[i]!.delivered}</b></li>`).join('')}</ul>
       <div class="buttons">
         <button type="button" class="main-button" data-action="duo" data-focus>${icons.play} Next valley</button>

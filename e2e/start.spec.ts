@@ -1225,7 +1225,7 @@ test('a journey moves to another device and joins the one that is there', async 
 });
 
 test('a journey that is not wanted stays out, and a damaged one says so', async ({ page }) => {
-  await page.goto(`/?test&quality=minimal#${writeJourney({ nights: { hollow: { rating: 3, score: 9 } }, sleigh: 'classic', team: 'reindeer', distance: 0, dawn: 0, daily: null, windows: {}, logbook: { flights: 1, presents: 1, metres: 1, told: 0, friends: 4 } }, '2026-12-25')}`);
+  await page.goto(`/?test&quality=minimal#${writeJourney({ nights: { hollow: { rating: 3, score: 9 } }, sleigh: 'classic', team: 'reindeer', distance: 0, dawn: 0, valleys: 0, daily: null, windows: {}, logbook: { flights: 1, presents: 1, metres: 1, told: 0, friends: 4 } }, '2026-12-25')}`);
   await expect(page.getByRole('dialog', { name: 'Bring this journey here?' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: 'Start flying' })).toBeVisible();
@@ -1238,7 +1238,7 @@ test('a journey that is not wanted stays out, and a damaged one says so', async 
 test('a journey that arrives during a flight waits for its end', async ({ page }) => {
   await page.goto('/?test&quality=minimal');
   await page.getByRole('button', { name: 'Start flying' }).click();
-  const link = writeJourney({ nights: { pines: { rating: 3, score: 9 } }, sleigh: 'classic', team: 'reindeer', distance: 0, dawn: 0, daily: null, windows: {}, logbook: { flights: 1, presents: 1, metres: 1, told: 0, friends: 4 } }, '2026-12-25');
+  const link = writeJourney({ nights: { pines: { rating: 3, score: 9 } }, sleigh: 'classic', team: 'reindeer', distance: 0, dawn: 0, valleys: 0, daily: null, windows: {}, logbook: { flights: 1, presents: 1, metres: 1, told: 0, friends: 4 } }, '2026-12-25');
   await page.evaluate((hash) => (location.hash = hash), link);
   await expect(page.getByRole('heading', { name: 'Paused' })).toBeVisible();
   await page.getByRole('button', { name: 'Leave the flight' }).click();
@@ -2211,7 +2211,7 @@ test('the title says where the journey goes on, and the first result has no lett
     await page.reload();
   };
   await come({ hollow: { rating: 1, score: 9 } });
-  await expect(lead).toHaveText('The journey goes on in Whispering Pines.');
+  await expect(lead).toHaveText('Next on the journey: Whispering Pines.');
   await come(Object.fromEntries(ids.map((id) => [id, { rating: 2, score: 9, missing: id === 'city' ? 1 : 5 }])));
   await expect(lead).toHaveText('Lantern City. Only 1 more present for a star!');
   const full = (wishes: number[]) => Object.fromEntries(ids.map((id) => [id, { rating: 3, score: 9, wreaths: true, wishes: id === 'hollow' ? wishes : [0, 1, 2] }]));
@@ -2238,12 +2238,20 @@ test('two sleighs with one goal: both are needed, and three stars lead to a fast
   await page.getByRole('button', { name: /^Two sleighs, one goal/ }).click();
   const display = page.getByRole('region', { name: 'Side by side' });
   await expect(display.getByRole('img', { name: '0 of 3 stars' })).toBeVisible();
-  // One is at the golden chimney, the other one not yet.
+  // Both are called while there is time to go there.
+  const called = await page.evaluate(() => {
+    window.sleigh.auto = true;
+    const { flights } = window.sleigh.duel!;
+    const gold = flights[1].course.targetsUpTo(3000).find(({ target }) => target!.gold)!.target!;
+    for (let i = 0; i < 4000 && gold.s - flights[1].s > 100; i++) window.sleigh.skip(1 / 60);
+    return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(document.querySelector('.duel [data-slot="lead"]')!.textContent))));
+  });
+  expect(called).toBe('Golden one: both of you!');
   await page.evaluate(() => {
     window.sleigh.auto = true;
     for (let i = 0; i < 4000 && !window.sleigh.duel!.middles.size; i++) window.sleigh.skip(1 / 60);
   });
-  await expect(page.locator('.duel [data-slot="lead"]')).toHaveText(/is there. Now|Both of you!/);
+  await expect(page.locator('.duel [data-slot="lead"]')).toHaveText(/both of you!/i);
   await race(page);
   const result = page.getByRole('dialog', { name: 'Every window is singing' });
   await expect(result).toContainText(/Valley 1, .*Together you delivered \d+ of \d+ presents.*The next valley is faster\./s);
@@ -2267,4 +2275,39 @@ test('on a daring flight somebody of the story is there from the first try', asy
   await page.getByRole('button', { name: /Whispering Pines/ }).click();
   await page.evaluate(() => window.sleigh.skip(8));
   await expect(page.locator('.hud .lead-by')).toContainText('Mrs. Claus');
+});
+
+test('what a child chooses with the phone in hand is gone afterwards, and with one button F only throws', async ({ page }) => {
+  await page.addInitScript(() => localStorage.getItem('starlight-sleigh') ?? localStorage.setItem('starlight-sleigh', '{"nights":{"hollow":{"rating":2,"score":9000}}}'));
+  await page.goto('/?test&quality=minimal');
+  await page.getByRole('button', { name: 'Fly with a small child' }).click();
+  await page.getByRole('button', { name: 'One button' }).click();
+  await expect(page.getByRole('button', { name: 'One button' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: /Snowy Hollow/ }).click();
+  expect(await page.evaluate(() => window.sleigh.flight.rules.steered)).toBe(true);
+  await page.evaluate(() => (document.documentElement.requestFullscreen = () => Promise.resolve(void Object.assign(window, { filled: true }))));
+  await page.keyboard.press('KeyF');
+  await page.waitForFunction(() => window.sleigh.flight.presents.length === 1);
+  expect(await page.evaluate(() => 'filled' in window)).toBe(false);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Leave the flight' }).click();
+  await page.getByRole('button', { name: 'Back to the title' }).click();
+  await page.getByRole('button', { name: 'Start flying' }).click();
+  await expect(page.getByRole('button', { name: 'Classic' })).toHaveAttribute('aria-pressed', 'true');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('starlight-sleigh')!).settings)).toMatchObject({ level: 'classic', single: false });
+});
+
+test('only the same two go on near their furthest valley', async ({ page }) => {
+  await page.addInitScript(() => localStorage.getItem('starlight-sleigh') ?? localStorage.setItem('starlight-sleigh', '{"nights":{"hollow":{"rating":3,"score":9}},"valleys":9,"crew":"Zosia\\nBen","players":[{"name":"Zosia","gentle":false},{"name":"Ben","gentle":false}]}'));
+  await page.goto('/?test&quality=minimal');
+  await page.getByRole('button', { name: 'Play together' }).click();
+  await page.getByRole('button', { name: /^Two sleighs, one goal/ }).click();
+  expect(await page.evaluate(() => window.sleigh.night.haste)).toBe(5);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Leave the flight' }).click();
+  await page.getByRole('button', { name: 'Back to the title' }).click();
+  await page.getByRole('button', { name: 'Play together' }).click();
+  await page.getByLabel('Name of player 1').fill('Hania');
+  await page.getByRole('button', { name: /^Two sleighs, one goal/ }).click();
+  expect(await page.evaluate(() => window.sleigh.night.haste)).toBe(0);
 });

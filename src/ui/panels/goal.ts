@@ -26,7 +26,7 @@ export const nextGoal = (progress: Progress, level: Level): string | null => {
   const id = suggested(progress, level, null);
   const night = NIGHTS.find((one) => one.id === id);
   if (!night) return null;
-  if (!progress[id]?.rating) return `The journey goes on in ${night.name}.`;
+  if (!progress[id]?.rating) return `Next on the journey: ${night.name}.`;
   if (level === 'daring') return progress[id]?.crown ? null : `${night.name} still has a crown for you.`;
   const goal = goalOn(progress, id);
   return goal && `${night.name}. ${goal}`;

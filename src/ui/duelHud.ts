@@ -9,6 +9,8 @@ const number = new Intl.NumberFormat('en-US');
 const TOLD_UNTIL = 95;
 /** Whoever has not delivered anything until here has read enough. */
 const TAUGHT_UNTIL = 500;
+/** Metres behind a golden chimney after which no present is in the air any more. */
+const ALONE_AFTER = 26;
 const FAULTS: Record<Fault, string> = { early: 'Too early', late: 'Too late', left: 'Too far left', right: 'Too far right' };
 /** Milliseconds for the name of whoever was first in the middle. */
 const FIRST_TIME = 1600;
@@ -38,6 +40,8 @@ export class DuelHud {
   private readonly scores = [0, 0];
   private readonly missed: [HTMLElement | null, HTMLElement | null] = [null, null];
   private first: { text: string; at: number } | null = null;
+  /** A golden chimney that only one of a pair has found so far. */
+  private lonely: { id: number; text: string; until: number } | null = null;
 
   constructor(onPause: () => void) {
     this.element.className = 'duel';
@@ -54,8 +58,7 @@ export class DuelHud {
       ${side(0)}
       <div class="duel-middle">
         <div class="route" aria-hidden="true"><i data-slot="route"></i><span class="route-sleigh" data-slot="sleigh">${icons.sleigh}</span><span class="route-tree">${icons.tree}</span></div>
-        <b class="pair-count" data-slot="pair"></b>
-        <button type="button" class="round" data-pause aria-label="Pause">${icons.pause}</button>
+        <div class="duel-bar"><b class="pair-count" data-slot="pair"></b><button type="button" class="round" data-pause aria-label="Pause">${icons.pause}</button></div>
         <p data-slot="lead"></p>
       </div>
       ${side(1)}
@@ -70,7 +73,7 @@ export class DuelHud {
     this.element.classList.toggle('is-pair', aim === 'together');
     this.shown.clear();
     this.scores.fill(0);
-    this.first = null;
+    [this.first, this.lonely] = [null, null];
     this.element.querySelector('.floats')!.replaceChildren();
     racers.forEach(({ name }, player) => {
       this.set(`name${player}`, escape(name));
@@ -104,9 +107,13 @@ export class DuelHud {
     const percent = `${(progress * 100).toFixed(1)}%`;
     this.style('route', 'width', percent);
     this.style('sleigh', 'left', percent);
+    if (this.lonely && s > this.lonely.until) {
+      if (!duel.shared.has(this.lonely.id)) this.say(this.lonely.text);
+      this.lonely = null;
+    }
     const isNarrow = window.innerWidth < 560 && window.innerWidth < window.innerHeight;
     const first = this.first && performance.now() - this.first.at < FIRST_TIME ? this.first.text : '';
-    this.set('lead', first || (s < MIDDLE_UNTIL && gold && !duel.middles.size ? (isPair ? 'The golden one in the middle needs you both' : 'The golden one in the middle: who is first?') : isNarrow && s < TOLD_UNTIL ? 'Turn the phone on its side: more room for both' : ''));
+    this.set('lead', first || (gold && isPair ? 'Golden one: <b>both of you!</b>' : s < MIDDLE_UNTIL && gold && !duel.middles.size ? 'The golden one in the middle: who is first?' : isNarrow && s < TOLD_UNTIL ? 'Turn the phone on its side: more room for both' : ''));
   }
 
   react(duel: Duel, player: 0 | 1, event: FlightEvent, project: Project): void {
@@ -115,7 +122,13 @@ export class DuelHud {
       const at = project(event.x, event.target.y + 7, event.target.s);
       const first = event.target.gold;
       const name = (who: 0 | 1): string => `<b>${escape(duel.racers[who].name)}</b>`;
-      if (first) this.first = { text: !isPair ? `${name(player)} was first!` : duel.shared.has(event.target.id) ? '<b>Both of you!</b>' : `${name(player)} is there. Now ${name((1 - player) as 0 | 1)}!`, at: performance.now() };
+      if (first && !isPair) this.say(`${name(player)} was first!`);
+      // Whether the other one has found it too is only known a little later.
+      else if (first && duel.shared.has(event.target.id)) {
+        this.lonely = null;
+        this.say('<b>Both of you!</b>');
+      }
+      else if (first) this.lonely = { id: event.target.id, text: `Only ${name(player)} has found it`, until: event.target.s + ALONE_AFTER };
       if (at) at.x += (player ? 1 : -1) * 70;
       // Together the line in the middle says it.
       if (!isPair || !first) this.float(at, isPair ? (event.perfect ? 'Perfect!' : 'Delivered!') : `${event.perfect ? 'Perfect! ' : ''}+${number.format(event.points)}`, first || event.perfect ? 'perfect' : 'good');
@@ -129,6 +142,10 @@ export class DuelHud {
       const place = event.type === 'wreath' ? event.wreath : event.type === 'friend' ? { ...event.snowman, y: 8 } : null;
       this.float(place ? project(place.x, place.y + 2, place.s + 8) : null, isPair ? 'Great!' : `+${number.format(event.points)}`, 'good');
     }
+  }
+
+  private say(text: string): void {
+    this.first = { text, at: performance.now() };
   }
 
   private float(at: { x: number; y: number } | null, text: string, tone: 'good' | 'perfect' | 'bad'): HTMLElement | null {

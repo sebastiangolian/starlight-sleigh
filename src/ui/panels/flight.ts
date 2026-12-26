@@ -30,6 +30,8 @@ export interface ResultDetails {
   advice: string | null;
   /** Metres of an endless flight, and whether nobody has flown further. */
   distance: number | null;
+  /** An endless flight that cannot become a record. */
+  isForFun: boolean;
   /** The longest endless flight before this one, or 0. */
   record: number;
   /** Daring: flown with two hearts on the course for experts. */
@@ -113,7 +115,7 @@ export const result = (night: Night, result: Result, details: ResultDetails): st
   const next = RATING_STEPS[reached as 0 | 1 | 2];
   const endless = details.distance !== null;
   const { race } = details;
-  const goal = endless ? nextRank(Math.max(details.distance!, details.record), daring) : null;
+  const goal = endless && !details.isForFun ? nextRank(Math.max(details.distance!, details.record), daring) : null;
   const headline = race && (!details.lost || endless)
     ? escape(race.headline)
     : endless
