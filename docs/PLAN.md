@@ -183,6 +183,7 @@ Each step was one pull request that left the game working.
 30. Something new to do on the nights that had nothing of their own: snowmen who like presents, islands that drift, elves who want three
 31. For the people around the player: new things told in time, snowmen who come to the tree, a word about tomorrow, and a flight as a present
 32. Two at the same time: a race side by side, one valley for both, one button for the smallest, a phone that goes to a child and comes back
+33. For a room full of people who are not playing: the title left alone becomes a window on all lands
 
 ## Done means
 

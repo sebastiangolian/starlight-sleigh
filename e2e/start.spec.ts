@@ -2314,3 +2314,41 @@ test('only the same two go on near their furthest valley', async ({ page }) => {
   await page.getByRole('button', { name: /^Two sleighs, one goal/ }).click();
   expect(await page.evaluate(() => window.sleigh.night.haste)).toBe(0);
 });
+
+test('the title that nobody touches becomes a window, and the first touch only brings it back', async ({ page }) => {
+  const errors = await open(page);
+  const watching = () => page.evaluate(() => 'watching' in document.body.dataset);
+  const menu = page.locator('.menus');
+  await page.evaluate(() => window.sleigh.skip(30));
+  expect(await watching()).toBe(false);
+  await page.keyboard.press('Shift');
+  await page.evaluate(() => window.sleigh.skip(30));
+  expect(await watching()).toBe(false);
+  await page.evaluate(() => window.sleigh.skip(20));
+  expect(await watching()).toBe(true);
+  await expect(menu).toHaveCSS('opacity', '0');
+  // Enter would start the first night.
+  await page.keyboard.press('Enter');
+  expect(await watching()).toBe(false);
+  await expect(menu).toHaveCSS('opacity', '1');
+  expect(await page.evaluate(() => window.sleigh.state)).toBe('title');
+  await expect(page.getByRole('button', { name: 'Start flying' })).toBeFocused();
+  // So does a finger, wherever it lands.
+  const at = (await page.getByRole('button', { name: 'Start flying' }).boundingBox())!;
+  await page.mouse.move(at.x + 20, at.y + 10);
+  await page.evaluate(() => window.sleigh.watch());
+  await page.mouse.down();
+  await page.mouse.up();
+  expect(await watching()).toBe(false);
+  expect(await page.evaluate(() => window.sleigh.state)).toBe('title');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => page.evaluate(() => window.sleigh.state)).toBe('flying');
+  expect(errors).toEqual([]);
+});
+
+test('a link opened while nobody touches the title is shown', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => window.sleigh.watch());
+  await page.evaluate((link) => (location.hash = link), '#race=broken');
+  await expect.poll(() => page.evaluate(() => 'watching' in document.body.dataset)).toBe(false);
+});
