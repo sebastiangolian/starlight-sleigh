@@ -2,17 +2,17 @@ import { clamp } from './core/math';
 import { adviceFor, richerWith } from './game/advice';
 import { silentNight, SONGS } from './audio/songs';
 import { Sound } from './audio/sound';
-import { endlessCourse, isDay, metresOf, nightOf, verdict, writeChallenge, type Challenge } from './game/challenge';
+import { isDay, metresOf, nightOf, verdict, type Challenge } from './game/challenge';
 import { dayName, monthOf, openCount, starsOn } from './game/calendar';
-import { dailyFlight, dayOf, isNewYear } from './game/daily';
+import { dailyFlight, dayOf } from './game/daily';
 import type { Aim, Duel } from './game/duel';
-import { giftCourse, giftNight, isGift, writeGift, type Gift } from './game/gift';
+import { giftCourse, giftNight, isGift, type Gift } from './game/gift';
 import { HALF_WIDTH, xOf, type Target } from './game/course';
 import { Flight, STEP, type Controls } from './game/flight';
 import { DAWN_RULES, ONE_BUTTON_RULES, RULES, type Level } from './game/rules';
 import { HANGING, KEEPSAKES, keepsakes, newKeepsakes, type Keepsake } from './game/keepsakes';
 import { enter, milestone } from './game/logbook';
-import { courseId, daringNight, ENDLESS, endlessNight, isSameDaring, landAt, NIGHTS, type Night, quietNight } from './game/nights';
+import { daringNight, ENDLESS, endlessNight, isSameDaring, landAt, NIGHTS, type Night, quietNight } from './game/nights';
 import { Party, partyNights } from './game/party';
 import { autopilot, Errands, steered } from './game/pilot';
 import { rate, RATING_STEPS } from './game/rating';
@@ -24,7 +24,7 @@ import { courseOf, keep, longestKey } from './homecoming';
 import { takeDoor } from './doors';
 import { Inbox } from './inbox';
 import { Input } from './input';
-import { joined, writeJourney, type Luggage } from './journey';
+import { joined, type Luggage } from './journey';
 import { arrowOf, moveFocus, PadMenu } from './menuKeys';
 import { Pace } from './pace';
 import { rumble } from './pads';
@@ -32,11 +32,13 @@ import { PLACES, type State } from './places';
 import { granted, isLost, isSure, progressOf, wishesOf } from './game/wishes';
 import { currentSleigh, currentTeam, hasTeam, isComplete, isOpen, isUnlocked, needOf, needOfTeam, nextNight, nightAfter, newTeams, grant, record, suggested, totalStars, triumphOf, type Progress, type Triumph } from './progress';
 import { QUALITY, Stage, type QualityName } from './render/stage';
-import { load, onSavedElsewhere, PICTURES, save, type Saved, type Settings, type Volume } from './store';
+import { load, onSavedElsewhere, PICTURES, save, type Saved, type Volume } from './store';
+import { Post, type Flown } from './post';
 import { Race } from './race';
+import { Visit } from './visit';
+import { Awake } from './ui/awake';
 import { PRESS, ROLES } from './ui/hints';
 import { Hud } from './ui/hud';
-import { CARD, drawCard, GREETINGS, PHOTO } from './ui/postcard';
 import { PATIENCE, viewAt } from './ui/onlooker';
 import { Orbit, type OrbitStep } from './ui/orbit';
 import { Menus, type Action } from './ui/menus';
@@ -44,7 +46,7 @@ import type { WishState } from './ui/panels/parts';
 import { escape } from './ui/text';
 import { BY_HAND, install, installable, onInstallable } from './ui/install';
 import { canFill, isFull, toggleFull } from './ui/screen';
-import { canShareFiles, sendLink, sendPicture, sendsPictures } from './ui/sending';
+import { sendsPictures } from './ui/sending';
 
 /** Seconds between the end of a flight and the result. */
 const ENDING = { arrived: 6.4, lost: 1.8 };
@@ -74,7 +76,8 @@ export class Game {
   private readonly saved = load();
   private pace: Pace;
   private readonly padMenu = new PadMenu();
-  private awake: WakeLockSentinel | null = null;
+  private readonly awake = new Awake();
+  private readonly post: Post;
   private time = 0;
   private last = 0;
   private wait = 0;
@@ -103,12 +106,7 @@ export class Game {
   private luggage: Luggage | null = null;
   private readonly inbox = new Inbox();
   private level: Level = 'classic';
-  /** How to fly until the player comes back to the title: an offer that was taken once does not change the player's own choice. */
-  private visit: Partial<Pick<Settings, 'level' | 'pair' | 'single'>> = {};
-  /** A child has taken over. The game knows the grown-up, but this one has never steered. */
-  private newcomer = false;
-  /** The same, until somebody is back on the title. */
-  private guest = false;
+  private readonly visit = new Visit(this.saved);
   /** Seconds until a flight goes on after a pause. Until then everything stands still. */
   private hold = 0;
   /** Whether this flight is a part of the journey: it can earn stars, wishes and days in a row. */
@@ -131,9 +129,6 @@ export class Game {
   private flown: string | null = null;
   /** The scene shows a sleigh or a team that is not there yet. */
   private previewing = false;
-  private photo: HTMLCanvasElement | null = null;
-  private greeting = 0;
-  private card: HTMLCanvasElement | null = null;
 
   /** Nobody has touched anything for a while: the menu makes room, and the sleigh flies through all lands. Seconds since then. */
   private watching: number | null = null;
@@ -160,6 +155,7 @@ export class Game {
     this.stage.onWhistle = () => this.state === 'flying' && this.sound.whistle();
     this.hud = new Hud(() => this.pause(), () => this.input.throwNow());
     this.menus = new Menus((action, night) => this.act(action, night), (name) => this.sign(name));
+    this.post = new Post(this.stage, this.menus, this.saved);
     this.input = new Input(this.surface, () => this.flight, () => this.back(), (x, y) => this.flyTo(x, y));
     this.sides = new Race(this.surface, () => this.state === 'flying', () => this.pause());
     this.orbit = new Orbit(this.surface);
@@ -294,7 +290,7 @@ export class Game {
     const night = wanted === 'daily' ? { ...today.night, ...(day === now ? {} : { name: `The flight of ${dayName(day)}` }) } : wanted === 'endless' ? ENDLESS : (NIGHTS.find(({ id }) => id === wanted) ?? (choice as Night));
     this.day = day;
     this.night = night;
-    const { level } = this.settings;
+    const { level } = this.visit.settings;
     // Today's flight is the same for everybody.
     const wantedLevel = level === 'daring' && night.id === 'daily' ? 'classic' : level;
     const isPresent = isGift(night.id);
@@ -329,7 +325,7 @@ export class Game {
     this.hud.hints.known = this.saved.known;
     this.hud.hints.isFirst = NIGHTS.includes(night) && !this.saved.nights[night.id]?.rating;
     // New players have enough to read on their first night.
-    const knowsHow = (this.saved.nights.hollow?.rating ?? 0) > 0 && !(this.newcomer && this.level === 'gentle');
+    const knowsHow = (this.saved.nights.hollow?.rating ?? 0) > 0 && !(this.visit.isNew && this.level === 'gentle');
     // Whoever cannot steer has no need to read what the children ask for.
     this.hud.reset(this.lettersHere && !this.single && knowsHow ? wishesOf(night.id).filter((_, i) => !this.before[night.id]?.wishes?.includes(i)) : [], knowsHow, night === ENDLESS ? this.record : 0, this.racing);
     if (night.id === 'daily') this.hud.announce(day === now ? today.twist.name : `${dayName(day)}: ${today.twist.name}`, today.twist.text);
@@ -387,20 +383,15 @@ export class Game {
     this.race(night, racers, aim);
   }
 
-  /** The player's settings, with what is meant only for now. */
-  private get settings(): Settings {
-    return { ...this.saved.settings, ...this.visit };
-  }
-
   /** Two on one sleigh: the second one throws. */
   private get pair(): boolean {
     // Whoever sends a gentle challenge or a present for a child tells the friend that Santa throws.
-    return this.settings.pair && this.isGentleAtHome;
+    return this.visit.settings.pair && this.isGentleAtHome;
   }
 
   /** One button: Santa steers, and the player only throws. */
   private get single(): boolean {
-    return this.settings.single && this.isGentleAtHome;
+    return this.visit.settings.single && this.isGentleAtHome;
   }
 
   private get isGentleAtHome(): boolean {
@@ -512,31 +503,26 @@ export class Game {
   }
 
   private act(action: Action, id?: string): void {
-    if (action === 'music' || action === 'effects' || action === 'level' || action === 'pair' || action === 'single') {
-      // Whoever chooses here chooses for good, unless a child has the phone only for a while.
-      const isGuest = this.guest && (action === 'level' || action === 'pair' || action === 'single');
-      const settings = isGuest ? this.settings : this.saved.settings;
-      // Another level is no word about the two on one sleigh of this visit.
-      if (action === 'pair' || action === 'single' || (action === 'level' && id === 'gentle')) Object.assign(settings, this.visit);
-      if (action === 'level' || action === 'pair' || action === 'single') this.visit = {};
-      if (action === 'level') settings.level = id as Level;
-      // Either two share the work, or Santa does a part of it.
-      else if (action === 'pair') Object.assign(settings, { pair: !settings.pair, single: false });
-      else if (action === 'single') Object.assign(settings, { single: !settings.single, pair: false });
+    if (action === 'music' || action === 'effects') {
+      const { settings } = this.saved;
       // One step quieter with every press, and from silence back to loud.
-      else settings[action] = ((settings[action] + 3) % 4) as Volume;
-      if (isGuest) this.visit = { level: settings.level, pair: settings.pair, single: settings.single };
+      settings[action] = ((settings[action] + 3) % 4) as Volume;
       this.sound.set(settings.music, settings.effects);
+      this.menus.showSettings(settings);
+      save(this.saved);
+      return this.sound.click();
+    }
+    if (action === 'level' || action === 'pair' || action === 'single') {
+      const settings = this.visit.choose(action, id as Level);
       this.menus.showSettings(settings);
       if (action === 'level') this.menus.showCards(this.saved, dayOf(new Date()), suggested(this.saved.nights, settings.level, this.flown));
       save(this.saved);
-      this.sound.click();
-      return;
+      return this.sound.click();
     }
     this.sound.click();
-    if (action === 'postcard' || action === 'greeting' || action === 'save' || action === 'share' || action === 'challenge' || action === 'result') return this.post(action);
-    if (action === 'carry') return void this.carry();
-    if (action === 'give') return void this.give();
+    if (action === 'postcard' || action === 'greeting' || action === 'save' || action === 'share' || action === 'challenge' || action === 'result') return this.send(action);
+    if (action === 'carry') return void this.post.journey();
+    if (action === 'give') return void this.post.present(this.wrapped);
     if (action === 'screen') return void toggleFull();
     if (action === 'install') return void this.install();
     if (action === 'picture') {
@@ -572,20 +558,15 @@ export class Game {
     // Everything up to here goes on with the same challenge or party.
     if (action === 'camera' || action === 'paused') return this.enter(action);
     if (action === 'look') return this.orbit.step(id as OrbitStep);
-    if (action === 'snap') return this.snap();
+    if (action === 'snap') return this.post.snap(this.night, this.flight.s);
     if (action === 'resume') return this.resume();
     // Whatever comes now, this flight is over.
     if (this.still) this.log();
-    if (action === 'dare') this.visit = { level: 'daring' };
-    if (action === 'usual' && this.settings.level === 'daring') this.visit = { level: 'classic' };
-    if (action === 'two') this.visit = { level: 'gentle', pair: true, single: false };
-    // The grown-up who hands over the phone finds everything as it was afterwards.
-    if (action === 'child') [this.visit, this.newcomer, this.guest] = [{ level: 'gentle', pair: false, single: false }, true, true];
+    if (action === 'dare' || action === 'usual' || action === 'two' || action === 'child') this.visit.take(action);
     // The present stays the same, only Santa helps with it.
     if (action === 'gentle' && this.gift) this.gift = { ...this.gift, gentle: true };
     else if (action === 'gentle') {
-      this.visit = {};
-      Object.assign(this.saved.settings, { level: 'gentle', pair: false, single: false });
+      this.visit.helpForGood();
       save(this.saved);
     }
     if (action === 'retry' && this.duel) return this.race(this.duel.night, this.duel.racers, this.duel.aim);
@@ -677,76 +658,28 @@ export class Game {
   }
 
   /** Everything about the postcard. The flight and its result stay as they are. */
-  private post(action: 'postcard' | 'greeting' | 'save' | 'share' | 'challenge' | 'result'): void {
-    if (action === 'result') {
-      this.state = 'result';
-      document.body.dataset.state = 'result';
-      this.menus.resultAgain();
-    } else if (action === 'postcard') {
-      this.state = 'postcard';
-      document.body.dataset.state = 'postcard';
-      this.greeting = GREETINGS.indexOf(this.night.land === 'newyear' || isNewYear(dayOf(new Date())) ? 'Happy New Year!' : 'Merry Christmas!');
-      // Without a lit tree there is no picture to send, only the challenge.
-      this.photo = this.night === ENDLESS ? null : this.stage.photo(PHOTO.width, PHOTO.height);
-      this.menus.postcard(canShareFiles(), this.saved.signature, this.sender, !!this.photo);
-      this.showCard();
-    } else if (action === 'challenge') {
-      void this.sendChallenge();
-    } else if (action === 'greeting') {
-      this.greeting = (this.greeting + 1) % GREETINGS.length;
-      this.showCard();
-    } else {
-      if (this.card) sendPicture(this.card, action, `starlight-sleigh-${this.night.id}.jpg`, GREETINGS[this.greeting]);
+  private send(action: 'postcard' | 'greeting' | 'save' | 'share' | 'challenge' | 'result'): void {
+    if (action === 'challenge') void this.post.challenge(this.news);
+    else if (action === 'greeting') this.post.nextGreeting();
+    else if (action === 'save' || action === 'share') this.post.sendCard(action);
+    else {
+      this.state = action;
+      document.body.dataset.state = action;
+      if (action === 'result') this.menus.resultAgain();
+      else this.post.begin(this.news, this.sender);
     }
   }
 
-  /** The scene as it is seen now, without buttons, large enough for a wallpaper. */
-  private snap(): void {
-    const { innerWidth, innerHeight } = window;
-    const scale = 2160 / Math.max(innerWidth, innerHeight);
-    const picture = this.stage.photo(Math.round(innerWidth * scale), Math.round(innerHeight * scale));
-    const file = `starlight-sleigh-${this.night.id}-${Math.floor(this.flight.s)}.jpg`;
-    this.menus.snapped(sendsPictures() ? '' : `Saved: ${file}`);
-    sendPicture(picture, sendsPictures() ? 'share' : 'save', file, 'Starlight Sleigh');
-  }
-
-  /** The link to fly against this flight: to the apps of the phone, or into the clipboard. */
-  private async sendChallenge(): Promise<void> {
-    const { flight, saved, trace } = this;
-    const metres = Math.floor(flight.s);
-    const course = this.night === ENDLESS ? endlessCourse(flight.night, metres) : this.night.id === 'daily' ? this.day : courseId(flight.night);
-    const link = writeChallenge({ course, level: this.level, team: currentTeam(saved.nights, saved.team), name: saved.signature, trace });
-    const points = `${flight.score.toLocaleString('en-US')} points`;
-    const text = this.night.id === 'daily' ? `Starlight Sleigh, ${dayName(this.day)}, ${dailyFlight(this.day).twist.name}: ${points}${this.beatenToday}. Everybody gets the same flight. Can you beat that?` : this.night === ENDLESS ? `I have flown ${metres.toLocaleString('en-US')} metres ${this.racing ? 'before the dawn came' : 'through Endless Night'}. Can you fly further?` : `I have ${points} in ${this.night.name.replace(/^The /, 'the ')}. Can you beat that?`;
-    await this.send(link, text, 'Link to the challenge', 'Paste it into a message.', true);
-  }
-
-  /** For the first line of the news in a chat. */
-  private get beatenToday(): string {
-    const beaten = this.level === 'classic' && !this.late ? opponentsOver(this.night).filter(({ points }) => points < this.flight.score).at(-1) : null;
-    return beaten ? `, ahead of ${beaten.name}` : '';
+  /** What this flight is, for a friend. */
+  private get news(): Flown {
+    const { night, flight, trace, level, day, late } = this;
+    return { night, flight, trace, level, day, late };
   }
 
   /** The flight that the player has chosen for a friend. */
   private get wrapped(): Gift {
     const { land, surprise, gentle, words, seed } = this.menus.parcel;
     return { course: giftCourse(land, surprise, seed), gentle, name: this.saved.signature, words };
-  }
-
-  private async give(): Promise<void> {
-    await this.send(writeGift(this.wrapped), `${this.wrapped.words || 'Merry Christmas!'}\nI have wrapped a flight for you:`, 'Link to the present', 'Paste it into a message.', true);
-  }
-
-  /** The whole journey as a link, for the other device of the same player. */
-  private async carry(): Promise<void> {
-    await this.send(writeJourney(this.saved, dayOf(new Date())), 'My journey in Starlight Sleigh', 'Link to your journey', 'Send it to yourself and open it on the other device.');
-  }
-
-  /** `together`: the words go into the clipboard too, for a message to somebody else. */
-  private async send(content: string, text: string, name: string, use: string, together = false): Promise<void> {
-    const link = `${location.origin}${location.pathname}#${content}`;
-    const done = await sendLink(link, text, together);
-    if (done !== 'shared') this.menus.showLink(link, done === 'copied', name, use);
   }
 
   /** Who has sent this flight: a challenge or a present. */
@@ -758,22 +691,7 @@ export class Game {
   private sign(name: string): void {
     this.saved.signature = name;
     save(this.saved);
-    this.showCard();
-  }
-
-  private showCard(): void {
-    if (!this.photo) return;
-    const { night, flight } = this;
-    this.card = drawCard(this.photo!, {
-      greeting: GREETINGS[this.greeting]!, from: this.saved.signature.trim(), place: `${night.land === 'pole' ? 'at' : night.land === 'newyear' ? 'on' : 'in'} ${NIGHTS.find(({ land }) => land === night.land)!.name.replace(/^The /, 'the ')}`,
-      delivered: flight.delivered, rating: rate(flight).rating, date: new Date(),
-    });
-    // Half the size is enough on the screen and quick to make while somebody types.
-    const small = document.createElement('canvas');
-    small.width = CARD.width / 2;
-    small.height = CARD.height / 2;
-    small.getContext('2d')!.drawImage(this.card, 0, 0, small.width, small.height);
-    this.menus.showCard(small.toDataURL('image/jpeg', 0.88));
+    this.post.show();
   }
 
   private applyPicture(): void {
@@ -809,7 +727,7 @@ export class Game {
     this.stage.show(this.flight);
     document.body.dataset.watching = '';
     // Only for somebody who has made a picture of it; a phone that was put aside may sleep.
-    void this.keepAwake(isFull());
+    void this.awake.keep(isFull());
   }
 
   /** Somebody is there again. */
@@ -835,7 +753,7 @@ export class Game {
     if (this.watching === null) return;
     this.watching = null;
     delete document.body.dataset.watching;
-    void this.keepAwake(false);
+    void this.awake.keep(false);
   }
 
   /** The player's own tree at home. It gets its lights piece by piece. */
@@ -878,13 +796,13 @@ export class Game {
     hud.element.inert = state !== 'flying';
     this.stopWatching();
     this.untouched = 0;
-    void this.keepAwake(state === 'flying');
+    void this.awake.keep(state === 'flying');
     this.sound.hush(this.still);
     this.sides.show(hud.element, !this.idle && state !== 'camera' && state !== 'duel', state === 'flying');
     hud.element.hidden = this.duel !== null || this.idle || state === 'camera' || state === 'result' || state === 'turn';
     document.body.dataset.state = state;
     if (state === 'title') {
-      [this.visit, this.newcomer, this.guest] = [{}, false, false];
+      this.visit.end();
       menus.title(this.saved, dayOf(new Date()));
       const { damage } = this.inbox;
       if (damage) {
@@ -905,8 +823,8 @@ export class Game {
       menus.arrival(this.luggage!, this.saved, joined(this.saved, this.luggage!));
       this.sound.play(silentNight);
     } else if (state === 'map') {
-      const here = suggested(this.saved.nights, this.settings.level, this.flown);
-      menus.map({ ...this.saved, settings: this.settings }, dayOf(new Date()), here, from === 'workshop' || from === 'stable' || from === 'tree' ? 'workshop' : from === 'calendar' ? 'calendar' : here);
+      const here = suggested(this.saved.nights, this.visit.settings.level, this.flown);
+      menus.map({ ...this.saved, settings: this.visit.settings }, dayOf(new Date()), here, from === 'workshop' || from === 'stable' || from === 'tree' ? 'workshop' : from === 'calendar' ? 'calendar' : here);
       this.sound.play(silentNight);
     } else if (state === 'workshop') {
       menus.workshop(this.saved);
@@ -956,7 +874,7 @@ export class Game {
     const result = rate(flight);
     this.trace.close(flight);
     this.landed = flight;
-    if (flight.delivered > 2) this.newcomer = false;
+    if (flight.delivered > 2) this.visit.isNew = false;
     this.log();
     if (this.duel) {
       this.sides.finish();
@@ -1062,19 +980,6 @@ export class Game {
       this.hud.wish(wish, team);
       this.sound.wish();
     });
-  }
-
-  /** Keeps the screen of a phone on during a flight. */
-  private async keepAwake(on: boolean): Promise<void> {
-    try {
-      if (!on) {
-        const lock = this.awake;
-        this.awake = null;
-        await lock?.release();
-      } else if (!this.awake && 'wakeLock' in navigator) this.awake = await navigator.wakeLock.request('screen');
-    } catch {
-      // Not allowed, for example with a low battery.
-    }
   }
 
   /** A hit or something good is felt in the hands too: in a phone and in a gamepad. */
