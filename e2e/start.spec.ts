@@ -2227,8 +2227,11 @@ test('the title says where the journey goes on, and the first result has no lett
   await expect(page.getByRole('button', { name: 'Fly again' })).toHaveClass(/main-button/);
   await come(full([0, 1]), 'daring');
   await expect(lead).toContainText('still has a crown for you.');
+  // With everything on the usual journey the title tells about what stands behind Daring.
   await come(full([0, 1, 2]));
-  await expect(lead).toContainText('Fly low, line up the ring');
+  await expect(lead).toHaveText('10 crowns wait for you on Daring flights.');
+  await come(Object.fromEntries(Object.entries(full([0, 1, 2])).map(([id, night]) => [id, { ...night, crown: true }])));
+  await expect(lead).toHaveText('Race the dawn on Daring: how far can you get?');
 });
 
 test('two sleighs with one goal: both are needed, and three stars lead to a faster valley', async ({ page }) => {

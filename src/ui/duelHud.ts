@@ -23,7 +23,7 @@ const STEER: Record<Hands, readonly [string, string]> = {
   touch: ['Drag on this half to steer', 'Drag on this half to steer'],
 };
 const THROW: Record<Hands, readonly [string, string]> = {
-  keys: ['<kbd>Space</kbd> throws', '<kbd>Enter</kbd> throws'],
+  keys: ['<span><kbd>Space</kbd> throws</span>', '<span><kbd>Enter</kbd> throws</span>'],
   pad: ['A throws', 'A throws'],
   touch: ['tap to throw', 'tap to throw'],
 };
