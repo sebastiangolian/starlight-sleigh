@@ -42,8 +42,13 @@ it('tells whom a flight has beaten, who comes next and how little was missing', 
   expect(land(saved, { rating: 1, score: pim }).behind).toBe(`${number(pim)} points: exactly as many as Elf Pim!`);
   expect(land(saved, { rating: 1, score: pim - 5000 })).toMatchObject({ news: [], behind: `Elf Pim: ${number(pim)}. You were 5,000 behind.` });
   expect(land(saved, { rating: 1, score: claus + 5 }).news).toEqual([`You have beaten Elf Pim and Mrs. Claus! The North Wind flies beside you next time: ${number(wind)} points.`]);
-  // On a gentle flight and on the course for experts nobody of them is there.
-  for (const level of ['gentle', 'daring'] as const) expect(land(start({ hollow: { rating: 1, score: 9 } }), { level, rating: 1, score: wind + 5 }).news.join(' ')).not.toMatch(/beaten|beside/);
+  // On a gentle flight nobody of them is there.
+  expect(land(start({ hollow: { rating: 1, score: 9 } }), { level: 'gentle', rating: 1, score: wind + 5 }).news.join(' ')).not.toMatch(/beaten|beside/);
+  // On the course for experts two of them wait, and only daring points count.
+  const [first, last] = opponentsOf('hollow', 'daring').map(({ points }) => points) as [number, number];
+  const expert = start({ hollow: { rating: 3, score: 99_000, classic: 99_000 } });
+  expect(land(expert, { level: 'daring', rating: 2, score: first - 100 }).behind).toBe(`Mrs. Claus: ${number(first)}. You were 100 behind.`);
+  expect(land(expert, { level: 'daring', rating: 2, score: first + 5 }).news).toContain(`You have beaten Mrs. Claus! The North Wind flies beside you next time: ${number(last)} points.`);
   expect(land(saved, { rating: 1, score: wind + 5 }).news).toEqual(['You have beaten the North Wind! Nobody is better than you here.']);
   // The very first flight may beat somebody too, and that comes before smaller news.
   expect(land(start({}), { rating: 3, score: claus + 5 }).news[1]).toBe(`You have beaten Elf Pim and Mrs. Claus! The North Wind flies beside you next time: ${number(wind)} points.`);

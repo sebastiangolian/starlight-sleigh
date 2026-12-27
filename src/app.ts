@@ -295,10 +295,10 @@ export class Game {
     // Somebody of the story flies along until all three are beaten. A night without a star has enough to look at.
     const { daily } = this.saved;
     const known = night.id === 'daily' ? !this.late : Boolean(this.saved.nights[night.id]?.rating);
-    const opponent = this.counts && !challenge && this.level === 'classic' && night !== ENDLESS && known ? firstAbove(opponentsOver(night), night.id !== 'daily' ? this.saved.nights[night.id]!.classic : daily?.day === day ? daily.classic : 0) : null;
+    const opponent = this.counts && !challenge && this.level !== 'gentle' && night !== ENDLESS && known ? firstAbove(opponentsOver(night, this.level), night.id !== 'daily' ? this.saved.nights[night.id]![this.level === 'daring' ? 'daring' : 'classic'] : daily?.day === day ? daily.classic : 0) : null;
     this.rival = party
       ? party.leader && { name: party.players[party.leader.player]!.name, trace: party.leader.trace, team }
-      : challenge ? { ...challenge, name: challenge.name || 'your friend', metres: metresOf(challenge.course) ?? undefined } : opponent ? { name: opponent.name, trace: flightOf(night, opponent), team: opponent.team } : this.level === 'gentle' ? null : best && { name: 'your best', trace: best, team };
+      : challenge ? { ...challenge, name: challenge.name || 'your friend', metres: metresOf(challenge.course) ?? undefined } : opponent ? { name: opponent.name, trace: flightOf(course, opponent), team: opponent.team } : this.level === 'gentle' ? null : best && { name: 'your best', trace: best, team };
     if (!party && !isPresent) this.flown = night.id;
     this.fresh = [];
     this.stage.keepsakes = keepsakes(this.saved.nights);

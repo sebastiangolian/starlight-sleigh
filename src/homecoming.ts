@@ -47,8 +47,8 @@ export const keep = (saved: Saved, landing: Landing): { newBest: boolean; news: 
   const windows = openCount(saved.windows);
   grant(saved.nights, night, landing.wishes);
   // Late flights are over: nobody of the story waits there any more.
-  const opponents = level === 'classic' && !endless && !landing.late ? opponentsOver(night) : [];
-  const classic = (night.id !== 'daily' ? before[night.id]?.classic : saved.daily?.day === landing.day ? saved.daily.classic : 0) ?? 0;
+  const opponents = level !== 'gentle' && !endless && !landing.late ? opponentsOver(night, level) : [];
+  const classic = (night.id !== 'daily' ? before[night.id]?.[level === 'daring' ? 'daring' : 'classic'] : saved.daily?.day === landing.day ? saved.daily.classic : 0) ?? 0;
   // Nobody flies along before the first star of a night, and only a flight that reaches the tree counts for the day.
   const counts = night.id === 'daily' ? flight.phase === 'arrived' : result.rating || before[night.id]?.rating;
   const duel = counts ? raceOf(opponents, classic, result.score, night.id === 'daily' || Boolean(before[night.id]?.rating)) : null;

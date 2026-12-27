@@ -2255,3 +2255,13 @@ test('two sleighs with one goal: both are needed, and three stars lead to a fast
   await page.getByRole('button', { name: /^Two sleighs side by side/ }).click();
   expect(await page.evaluate(() => [window.sleigh.duel!.aim, window.sleigh.night.haste])).toEqual(['against', 0]);
 });
+
+test('on a daring flight somebody of the story is there from the first try', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('starlight-sleigh', '{"nights":{"hollow":{"rating":3,"score":9,"crown":true,"daring":30000},"pines":{"rating":3,"score":9}},"settings":{"level":"daring"}}'));
+  await page.goto('/?test&quality=minimal');
+  await page.getByRole('button', { name: 'Start flying' }).click();
+  await expect(page.getByRole('button', { name: /Snowy Hollow/ })).toContainText('Nobody is better than you here.');
+  await page.getByRole('button', { name: /Whispering Pines/ }).click();
+  await page.evaluate(() => window.sleigh.skip(8));
+  await expect(page.locator('.hud .lead-by')).toContainText('Mrs. Claus');
+});
