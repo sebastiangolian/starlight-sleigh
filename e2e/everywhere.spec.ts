@@ -528,3 +528,77 @@ test('a larger text chosen in the browser makes the words larger, and they still
     expect(edge.x + edge.width, `${width}`).toBeLessThanOrEqual(width);
   }
 });
+
+/** The browser offers to install the game. `answers` counts how often its dialog was opened. */
+const offerInstall = (page: Page) =>
+  page.evaluate(() => {
+    const event = new Event('beforeinstallprompt', { cancelable: true });
+    Object.assign(event, { prompt: async () => void (document.body.dataset.asked = String(Number(document.body.dataset.asked ?? 0) + 1)) });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  });
+
+test('the title installs the game when the browser can, and only then', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await open(page, SAVED);
+  const button = page.getByRole('button', { name: 'Install the game' });
+  await expect(button).toBeHidden();
+  expect(await offerInstall(page)).toBe(true);
+  await expect(button).toBeVisible();
+  const box = (await button.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(320);
+  await button.click();
+  await expect(page.locator('body')).toHaveAttribute('data-asked', '1');
+  // A dialog can be opened only once. The focus is not lost with the button.
+  await expect(button).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Start flying' })).toBeFocused();
+  await offerInstall(page);
+  await expect(button).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new Event('appinstalled')));
+  await expect(button).toBeHidden();
+});
+
+test('an offer that comes during a flight waits on the title', async ({ page }) => {
+  await open(page);
+  await page.getByRole('button', { name: 'Start flying' }).click();
+  await offerInstall(page);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('heading', { name: 'Paused' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Install the game' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Leave' }).click();
+  await expect(page.getByRole('heading', { name: 'The journey' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Install the game' })).toBeVisible();
+});
+
+test('an iPhone is told where its own menu has it', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(Navigator.prototype, 'standalone', { value: false });
+    Object.defineProperty(Navigator.prototype, 'maxTouchPoints', { value: 5 });
+  });
+  await open(page);
+  const button = page.getByRole('button', { name: 'Install the game' });
+  await button.click();
+  await button.click();
+  await expect(page.getByRole('alert')).toHaveCount(1);
+  await expect(page.getByRole('alert')).toContainText('Add to Home Screen');
+});
+
+test('the shortcuts of the installed game lead to a flight and to the players', async ({ page }) => {
+  await open(page, SAVED);
+  await page.goto('/?test&quality=minimal&go=together');
+  await expect(page.getByRole('heading', { name: 'Play together' })).toBeVisible();
+  expect(page.url()).not.toContain('go=');
+  await page.goto('/?test&quality=minimal&go=today');
+  await expect.poll(() => page.evaluate(() => [window.sleigh.state, window.sleigh.flight.night.id].join())).toBe('flying,daily');
+  // Loading the page again is a new visit, not another flight.
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Start flying' })).toBeVisible();
+});
+
+test('today is no way in for somebody who has never flown', async ({ page }) => {
+  await open(page);
+  await page.goto('/?test&quality=minimal&go=today');
+  await expect(page.getByRole('button', { name: 'Start flying' })).toBeFocused();
+});

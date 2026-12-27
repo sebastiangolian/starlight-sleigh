@@ -40,6 +40,7 @@ export const icons = {
   hand: svg('<path fill="#fff" stroke="#22306a" stroke-width="1.300" stroke-linejoin="round" d="M9 13V4.500a1.700 1.700 0 0 1 3.400 0V10l5.200 1.200c1.600.4 2.400 1.500 2.200 3.100l-.6 4.200c-.3 2-1.500 3-3.400 3h-3.300c-1.500 0-2.500-.5-3.400-1.700L4.900 14.600c-.6-.9-.4-1.800.4-2.300.8-.4 1.600-.2 2.300.4z"/>'),
   plus: svg('<path fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" d="M12 5v14M5 12h14"/>'),
   minus: svg('<path fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" d="M5 12h14"/>'),
+  install: svg('<path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M12 3v11m-4.5-4L12 14.5l4.5-4.5M4 15v5h16v-5"/>'),
   screen: svg('<path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>'),
   picture: svg('<path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" d="M3 5h18v14H3z"/><path fill="currentColor" d="m5 17 5-6 3.5 4 2.5-2.5L19 17z"/><circle cx="15.5" cy="9" r="1.6" fill="currentColor"/>'),
   magnet: svg('<path fill="none" stroke="#ff5a6e" stroke-width="4.5" d="M6 4v8a6 6 0 0 0 12 0V4"/><path fill="#fff" d="M3.7 2h4.6v4H3.7zm12 0h4.6v4h-4.6z"/>'),

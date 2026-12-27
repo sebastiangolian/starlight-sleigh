@@ -3,6 +3,7 @@ import { wishesOf, type Measure } from '../../game/wishes';
 import type { Settings, Volume } from '../../store';
 import { icons, type IconName } from '../icons';
 import { writer } from './goal';
+import { installable } from '../install';
 import { canFill, isFull } from '../screen';
 
 export const number = new Intl.NumberFormat('en-US');
@@ -34,10 +35,12 @@ export const levels = ({ level: chosen, pair, single }: Settings): string => `
 const loudness = (action: keyof typeof LOUDNESS, volume: Volume): string =>
   `<button type="button" class="toggle" data-action="${action}" aria-label="${LOUDNESS[action]}: ${VOLUMES[volume]}">${icons[action]}<span>${LOUDNESS[action]}</span><span class="bars" data-level="${volume}"><u></u><u></u><u></u></span></button>`;
 
-export const switches = ({ music, effects, picture }: Settings): string =>
+/** `isTitle`: only there somebody has time to install the game. */
+export const switches = ({ music, effects, picture }: Settings, isTitle = false): string =>
   `<div class="toggles">${loudness('music', music)}${loudness('effects', effects)}
     <button type="button" class="toggle" data-action="picture">${icons.picture}<span>Picture: <b data-picture>${PICTURE[picture]}</b></span></button>
-    ${canFill() ? `<button type="button" class="toggle" data-action="screen" aria-pressed="${isFull()}">${icons.screen}<span>Full screen</span></button>` : ''}</div>`;
+    ${canFill() ? `<button type="button" class="toggle" data-action="screen" aria-pressed="${isFull()}">${icons.screen}<span>Full screen</span></button>` : ''}
+    ${isTitle ? `<button type="button" class="toggle" data-action="install" ${installable() ? '' : 'hidden'}>${icons.install}<span>Install the game</span></button>` : ''}</div>`;
 
 export const rating = (stars: number, label = `${stars} of 3 stars`): string => `
   <span class="rating" role="img" aria-label="${label}">
