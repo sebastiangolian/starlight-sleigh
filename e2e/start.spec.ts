@@ -2116,6 +2116,11 @@ test('the phone goes to a small child and comes back as it was', async ({ browse
   await fly();
   await expect(page.getByRole('dialog')).toContainText('gentle flight');
   await expect(page.locator('.was')).toHaveCount(0);
+  // The child tries it without help, sees its own cards, and asks for help again.
+  await page.evaluate(() => (window.sleigh as unknown as { act(action: string): void }).act('map'));
+  await page.getByRole('button', { name: 'Daring' }).tap();
+  await expect(page.getByRole('button', { name: 'Snowy Hollow' })).toContainText('No crown yet');
+  await page.evaluate(() => (window.sleigh as unknown as { act(action: string): void }).act('gentle'));
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('starlight-sleigh')!).settings.level)).toBe('classic');
   await page.evaluate(() => (window.sleigh as unknown as { act(action: string): void }).act('title'));
   await page.getByRole('button', { name: 'Start flying' }).tap();
@@ -2328,7 +2333,10 @@ test('the title that nobody touches becomes a window, and the first touch only b
   expect(await watching()).toBe(true);
   await expect(menu).toHaveCSS('opacity', '0');
   // Enter would start the first night.
-  await page.keyboard.press('Enter');
+  await page.keyboard.down('Enter');
+  // Held a little too long.
+  await page.keyboard.down('Enter');
+  await page.keyboard.up('Enter');
   expect(await watching()).toBe(false);
   await expect(menu).toHaveCSS('opacity', '1');
   expect(await page.evaluate(() => window.sleigh.state)).toBe('title');
@@ -2351,4 +2359,37 @@ test('a link opened while nobody touches the title is shown', async ({ page }) =
   await page.evaluate(() => window.sleigh.watch());
   await page.evaluate((link) => (location.hash = link), '#race=broken');
   await expect.poll(() => page.evaluate(() => 'watching' in document.body.dataset)).toBe(false);
+  await expect(page.getByRole('alert')).toBeVisible();
+  // The next night of the journey is behind the menu again, and the words stay for whoever comes later.
+  expect(await page.evaluate(() => window.sleigh.flight.night.id)).toBe('hollow');
+  await page.evaluate(() => window.sleigh.watch());
+  await page.keyboard.press('Shift');
+  await expect(page.getByRole('alert')).toBeVisible();
+});
+
+test('whoever looks on is not disturbed by another tab, and leaving the full screen brings the menu back', async ({ page }) => {
+  await open(page);
+  const watching = () => page.evaluate(() => 'watching' in document.body.dataset);
+  await page.evaluate(() => {
+    window.sleigh.watch();
+    // Another tab has flown the first night.
+    const value = '{"nights":{"hollow":{"rating":3,"score":900}}}';
+    localStorage.setItem('starlight-sleigh', value);
+    window.dispatchEvent(new StorageEvent('storage', { key: 'starlight-sleigh', newValue: value, storageArea: localStorage }));
+  });
+  expect(await watching()).toBe(true);
+  await page.evaluate(() => document.dispatchEvent(new Event('fullscreenchange')));
+  expect(await watching()).toBe(false);
+  await expect(page.locator('.lead')).toContainText('Whispering Pines');
+  expect(await page.evaluate(() => window.sleigh.flight.night.id)).toBe('pines');
+});
+
+test('two who come as far as anybody before go on from there', async ({ page }) => {
+  await page.addInitScript((saved) => localStorage.setItem('starlight-sleigh', JSON.stringify({ ...JSON.parse(saved), valleys: 1, crew: '' })), SIDE_BY_SIDE);
+  await page.goto('/?test&quality=minimal');
+  await page.getByRole('button', { name: 'Play together' }).click();
+  await page.getByRole('button', { name: /^Two sleighs, one goal/ }).click();
+  await race(page);
+  await expect(page.getByRole('dialog', { name: 'Every window is singing' })).toBeVisible();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('starlight-sleigh')!).crew)).not.toBe('');
 });

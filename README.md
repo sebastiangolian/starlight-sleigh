@@ -32,7 +32,7 @@ ring and drop every present down its chimney before dawn.
 
 F, or the button on the title and in the pause, gives the game the whole screen.
 
-Leave the title alone for a while, and the menu makes room: the sleigh flies through all lands with their carols, a window to look out of while the family bakes. Any key, touch or movement of the mouse brings the menu back. In full screen the display stays on.
+Leave the title alone for a while, and the menu makes room: the sleigh flies through all lands with their carols, a window to look out of while the family bakes. Any key, touch or movement of the mouse brings the menu back. With Full screen from the title the display stays on.
 
 ### Presents, stars and points
 

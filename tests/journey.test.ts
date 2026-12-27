@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { NIGHTS } from '../src/game/nights';
 import { seal } from '../src/game/seal';
-import { isDamagedJourney, joined, readJourney, writeJourney, type Luggage } from '../src/journey';
+import { isDamagedJourney, joined, readJourney, unpacked, writeJourney, type Luggage } from '../src/journey';
 import { load } from '../src/store';
 
 const TODAY = '2026-12-25';
@@ -125,4 +125,10 @@ it('joins the calendars window by window', () => {
   // Neither days before the game nor days to come. Another device may be a day ahead.
   const odd = { '2026-11': '333', '2026-12': '3'.repeat(31), '2027-01': '3', '2026-13': '3', moon: '3', '2026-10': 7 };
   expect(readJourney(forged({}, 'classic', 'reindeer', 0, null, null, odd), TODAY)?.windows).toEqual({ '2026-12': '3'.repeat(26) });
+});
+
+it('knows no names for a valley that was reached on another device', () => {
+  expect(unpacked(laptop, phone)).toMatchObject({ valleys: 4, crew: '' });
+  // Nobody has come further there, so the two from here go on.
+  expect(unpacked(phone, laptop)).not.toHaveProperty('crew');
 });

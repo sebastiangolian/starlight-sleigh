@@ -108,8 +108,11 @@ export const wishesOf = (nightId: string): readonly Wish[] => WISHES[nightId] ??
 /** Wishes that need a hand that throws. Everything else is steered. */
 const THROWN: ReadonlySet<Measure> = new Set<Measure>(['row', 'perfects', 'golds', 'friends', 'drifts', 'feasts', 'trains', 'strokes']);
 
+/** Whether somebody who only throws can make it come true. */
+export const isThrown = ({ measure }: Wish): boolean => THROWN.has(measure);
+
 /** Where Santa steers, nobody gets a letter granted for how well he does it. */
-const isOut = ({ measure }: Wish, { rules }: Flight): boolean => rules.steered === true && !THROWN.has(measure);
+const isOut = (wish: Wish, { rules }: Flight): boolean => rules.steered === true && !isThrown(wish);
 
 /** How far a flight has come, never more than the goal. */
 export const progressOf = (wish: Wish, flight: Flight): number => isOut(wish, flight) ? 0 : Math.min(wish.goal, MEASURES[wish.measure](flight));
