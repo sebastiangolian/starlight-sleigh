@@ -34,8 +34,8 @@ interface Finger {
 /** A, B, X or the right trigger. */
 const isThrowing = ({ buttons }: Gamepad): boolean => [0, 1, 2, 7].some((index) => buttons[index]?.pressed);
 
-/** Anything but the two in the middle, which stop the flight, and the one of the system. */
-const isPressing = ({ buttons }: Gamepad): boolean => buttons.some(({ pressed }, index) => pressed && index !== 8 && index !== 9 && index !== 16);
+/** The two in the middle, which stop the flight, and the one of the system. */
+const STOPS: ReadonlySet<number> = new Set([8, 9, 16]);
 
 /** Keys that never throw, not even when all others do. */
 const KEEPS = /^(Escape|Tab|F\d+|(Shift|Control|Alt|Meta)(Left|Right)|CapsLock)$/;
@@ -65,6 +65,8 @@ export class Input {
   private drag: { id: number; x: number; y: number; from: { x: number; y: number } } | null = null;
   /** Gamepads whose throwing button is down since the last look. */
   private readonly padsThrowing = new Set<number>();
+  /** Buttons that were down at the last look. */
+  private readonly padsDown = new Map<number, Set<number>>();
 
   constructor(
     private readonly surface: HTMLElement,
@@ -114,7 +116,10 @@ export class Input {
     this.fingers.clear();
     this.wantsThrow = false;
     // The press that started the flight is not a throw.
-    for (const [i, pad] of allPads()) if (isThrowing(pad)) this.padsThrowing.add(i);
+    for (const [i, pad] of allPads()) {
+      if (isThrowing(pad)) this.padsThrowing.add(i);
+      this.isPressed(i, pad);
+    }
   }
 
   throwNow(): void {
@@ -263,12 +268,20 @@ export class Input {
     if (!this.guide) this.wantsThrow = true;
   };
 
+  /** One button more is down than a moment ago. A hand that rests on another one is in nobody's way. */
+  private isPressed(index: number, { buttons }: Gamepad): boolean {
+    const before = this.padsDown.get(index) ?? new Set();
+    const down = new Set(buttons.flatMap(({ pressed }, i) => (pressed && !STOPS.has(i) ? [i] : [])));
+    this.padsDown.set(index, down);
+    return [...down].some((i) => !before.has(i));
+  }
+
   private readPad(): { x: number; y: number; throwing: boolean } {
     let throwing = false;
     // Before the others: this press may be the first that tells of a second player.
     for (const [i, pad] of allPads()) {
-      const down = this.single ? isPressing(pad) : isThrowing(pad);
-      if (down && !this.padsThrowing.has(i)) throwing = true;
+      const down = isThrowing(pad);
+      if (this.single ? this.isPressed(i, pad) : down && !this.padsThrowing.has(i)) throwing = true;
       if (down) this.padsThrowing.add(i);
       else this.padsThrowing.delete(i);
     }

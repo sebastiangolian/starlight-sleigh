@@ -4,6 +4,7 @@ import { Flight } from '../src/game/flight';
 import { NIGHTS, type Night } from '../src/game/nights';
 import { steered } from '../src/game/pilot';
 import { ONE_BUTTON_RULES } from '../src/game/rules';
+import { granted, isLost, wishesOf } from '../src/game/wishes';
 import { rate } from '../src/game/rating';
 
 /** Santa steers. The small hand decides only when it presses. */
@@ -53,4 +54,19 @@ it('nothing is thrown by itself', () => {
   const { flight } = fly(NIGHTS[0]!, () => false);
   expect(flight.phase).toBe('arrived');
   expect(flight.delivered).toBe(0);
+});
+
+it('Santa gets no wreath and no letter for the player by how he steers', () => {
+  for (const night of NIGHTS) {
+    const { flight } = fly(night, () => false);
+    expect(rate(flight).allWreaths, night.id).toBe(false);
+    expect(granted(night.id, flight), night.id).toEqual([]);
+  }
+  // What a hand has thrown counts.
+  let n = 0;
+  const { flight } = fly(NIGHTS[0]!, () => n++ % 14 === 0);
+  expect(granted('hollow', flight)).toContain(0);
+  // A letter about steering says so at once.
+  const wreaths = wishesOf('harbour').find(({ measure }) => measure === 'wreaths')!;
+  expect(isLost(wreaths, new Flight(NIGHTS[2]!, NIGHTS[2]!.seed, ONE_BUTTON_RULES))).toBe(true);
 });

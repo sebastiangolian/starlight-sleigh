@@ -386,11 +386,15 @@ export class Actors {
       const target = house.target!;
       // Where many live, the light stays until the last present is thrown.
       const more = flight.isFeasting(target) ? flight.roomFor(target) : 0;
-      if (target.s < flight.s - 6 || !inside(target) || (flight.deliveredIds.has(target.id) && !more)) continue;
+      if (target.s < flight.s - 6 || !inside(target) || (flight.deliveredIds.has(target.id) && !more && !(this.partner && isMiddle(target.id)))) continue;
       if (target.s >= flight.s + 230) continue;
       const present = more ? undefined : flight.presents.find((item) => item.target === target);
       const { partner } = this;
-      if (partner?.isSecond && isMiddle(target.id) && !present) continue;
+      if (partner && isMiddle(target.id)) {
+        // One light for both, drawn once: it stays until neither of them can bring anything here any more.
+        const isDone = flight.isServed(target) && partner.flight.isServed(target);
+        if (partner.isSecond ? !present || !isDone : isDone && !present) continue;
+      }
       const isWanted = flight.aim.target === target || (partner !== null && isMiddle(target.id) && partner.flight.aim.target?.id === target.id);
       // A thrown present is as good as delivered. Back to red would look like a miss.
       this.placeBeam(target.drift ? { ...target, x: xOf(target, flight.s) } : target, present !== undefined || isWanted, time, target.s - flight.s, present ? present.age / present.fallTime : null, target.gold ? GOLD : target.feast ? FEASTING : this.wish, 1, target.feast ? more || FEAST.presents : 1);

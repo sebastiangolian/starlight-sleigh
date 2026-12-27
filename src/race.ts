@@ -32,13 +32,14 @@ export class Race {
   }
 
   /** The first two of the list, over another land than the one they have just seen. For friends all lands are open, as in an evening of turns. */
-  plan(players: readonly Player[], aim: Aim, furthest: number): { night: Night; racers: [Racer, Racer] } {
+  plan(players: readonly Player[], aim: Aim, furthest: { valley: number; crew: string }): { night: Night; racers: [Racer, Racer] } {
     const racer = (i: number): Racer => ({ name: players[i]?.name || `Player ${i + 1}`, gentle: players[i]?.gentle ?? false });
     const lands = DUEL_LANDS.filter(({ land }) => land !== this.duel?.night.land);
     const seed = 1 + (Date.now() % 999_999);
     const racers: [Racer, Racer] = [racer(0), racer(1)];
-    // Whoever has come far before does not begin with the slowest valley.
-    if (this.haste.who !== namesOf(racers)) this.haste = { who: namesOf(racers), steps: Math.max(0, furthest - 4) };
+    // The same two who have come far do not begin with the slowest valley again. Everybody else does.
+    const who = namesOf(racers);
+    if (this.haste.who !== who) this.haste = { who, steps: furthest.crew === who ? Math.max(0, furthest.valley - 4) : 0 };
     return { night: duelNight(lands[seed % lands.length]!.land, seed, aim === 'together' ? this.haste.steps : 0), racers };
   }
 
@@ -114,12 +115,17 @@ export class Race {
     const who = namesOf(racers);
     if (aim === 'together') {
       if (pair.rating === 3) this.haste.steps = Math.min(HASTIEST, this.haste.steps + 1);
-      if (!pair.rating) this.haste.steps = Math.max(0, this.haste.steps - 1);
+      if (pair.rating < 2) this.haste.steps = Math.max(0, this.haste.steps - 1);
       return;
     }
     // A match that is over makes room for the next one.
     if (this.wins.who !== who || this.wins.count.includes(MATCH)) this.wins = { who, count: [0, 0] };
     if (winner !== null) this.wins.count[winner]++;
+  }
+
+  /** The two who are flying. */
+  get crew(): string {
+    return namesOf(this.duel?.racers ?? []);
   }
 
   get won(): readonly [number, number] {

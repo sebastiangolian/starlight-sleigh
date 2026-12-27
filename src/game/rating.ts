@@ -26,7 +26,8 @@ export const rate = (flight: Flight): Result => {
   const kind = arrived && !earned && flight.rules.calm && flight.delivered > 0;
   return {
     delivered: flight.delivered, targets, share, rating: (kind ? 1 : earned) as Result['rating'], score: flight.score,
-    allWreaths: arrived && flight.wreaths === flight.course.wreathCount,
+    // What Santa steers through is no merit of the player.
+    allWreaths: arrived && !flight.rules.steered && flight.wreaths === flight.course.wreathCount,
     ...(flight.phase === 'lost' ? { lost: true } : {}),
     ...(kind ? { kind } : {}),
   };
