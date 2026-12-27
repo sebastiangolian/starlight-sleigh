@@ -953,6 +953,8 @@ test('a family plays together on one computer', async ({ page }) => {
       window.sleigh.auto = on;
       for (let i = 0; i < 200 && window.sleigh.state !== 'turn'; i++) window.sleigh.skip(1);
     }, auto);
+  // Guests have not seen the first flight, where all of this is explained.
+  await expect(page.getByText('Steer with the mouse or the arrow keys, and Santa throws the presents.')).toBeVisible();
   await page.getByRole('button', { name: 'Ola is ready' }).click();
   await expect(page.getByRole('img', { name: '5 of 5 hearts' })).toBeVisible();
   await page.evaluate(() => window.sleigh.skip(8));
@@ -961,6 +963,7 @@ test('a family plays together on one computer', async ({ page }) => {
   await page.keyboard.press('Escape');
   await expect(page.getByText('Ola is flying.')).toBeVisible();
   await page.getByRole('button', { name: 'Land here' }).click();
+  await expect(page.getByText('Steer with the mouse or the arrow keys, and click to throw a present.')).toBeVisible();
   await page.getByRole('button', { name: 'Tata is ready' }).click();
   await expect(page.getByRole('img', { name: '3 of 3 hearts' })).toBeVisible();
   await page.evaluate(() => {

@@ -293,8 +293,8 @@ export class Menus {
   }
 
   /** Between two flights of an evening together, and at its end. */
-  turn(party: Party): void {
-    this.open('result', together.turn(party));
+  turn(party: Party, device: Device): void {
+    this.open('result', together.turn(party, device));
     // The sleigh changes hands. An excited child that goes on pressing must not start the flight of the next one.
     this.waitForQuiet(TURN_PATIENCE);
   }
