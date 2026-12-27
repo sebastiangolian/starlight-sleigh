@@ -1,9 +1,9 @@
-import { expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import { Flight } from '../src/game/flight';
 import { landAt, quietNight } from '../src/game/nights';
 import { autopilot } from '../src/game/pilot';
 import { RULES } from '../src/game/rules';
-import { viewAt } from '../src/ui/onlooker';
+import { Onlooker, viewAt } from '../src/ui/onlooker';
 
 test('whoever looks on sees many lands and hardly ever a hit', () => {
   const lands = new Set<string>();
@@ -36,4 +36,64 @@ test('the camera of an onlooker never jumps and stays where the picture is good'
 
 test('with less motion the camera stays where it is', () => {
   expect(viewAt(0, true)).toEqual(viewAt(123, true));
+});
+
+/** An onlooker in a page without anything else, and what reaches the page after it. */
+const page = () => {
+  const target = new EventTarget();
+  vi.stubGlobal('window', target);
+  vi.stubGlobal('document', { body: { dataset: {} } });
+  const woken: boolean[] = [];
+  const onlooker = new Onlooker((touched) => woken.push(touched));
+  const heard: string[] = [];
+  for (const type of ['pointerdown', 'keydown', 'keyup', 'click']) target.addEventListener(type, () => heard.push(type));
+  const send = (type: string) => target.dispatchEvent(new Event(type, { cancelable: true }));
+  return { onlooker, woken, heard, send };
+};
+
+afterEach(() => vi.unstubAllGlobals());
+
+test('only a title that nobody touches makes room', () => {
+  const { onlooker, send } = page();
+  expect(onlooker.wait(40)).toBe(false);
+  send('keydown');
+  expect(onlooker.wait(40)).toBe(false);
+  expect(onlooker.wait(10)).toBe(true);
+});
+
+test('the touch that wakes the game does nothing else, the next one does', () => {
+  const { onlooker, woken, heard, send } = page();
+  onlooker.start();
+  send('pointerdown');
+  send('click');
+  expect(heard).toEqual([]);
+  expect(onlooker.isWatching).toBe(false);
+  onlooker.start();
+  send('keydown');
+  send('keyup');
+  expect(heard).toEqual([]);
+  expect(woken).toEqual([true, true]);
+  send('keydown');
+  send('click');
+  send('keyup');
+  expect(heard).toEqual(['keydown', 'click', 'keyup']);
+});
+
+test('a touch that became a swipe takes nothing from the next key', () => {
+  const { onlooker, heard, send } = page();
+  onlooker.start();
+  send('pointerdown');
+  send('keydown');
+  send('click');
+  expect(heard).toEqual(['keydown', 'click']);
+});
+
+test('a hidden tab wakes it without a touch', () => {
+  const { onlooker, woken } = page();
+  expect(onlooker.wake()).toBe(false);
+  onlooker.start();
+  expect(onlooker.view(false)).not.toBeNull();
+  expect(onlooker.wake()).toBe(true);
+  expect(onlooker.view(false)).toBeNull();
+  expect(woken).toEqual([false]);
 });

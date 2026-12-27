@@ -2,7 +2,7 @@ import { lerp, smoothstep } from '../core/math';
 import type { View } from './orbit';
 
 /** Seconds without a touch until the title makes room for the scene. */
-export const PATIENCE = 45;
+const PATIENCE = 45;
 /** Seconds that a view stays, and how long the camera needs to the next one. */
 const STAY = 16;
 const WAY = 6;
@@ -34,3 +34,74 @@ export const viewAt = (time: number, still = false): View => {
     far: lerp(from.far, to.far, t),
   };
 };
+
+const swallow = (event: Event): void => {
+  event.preventDefault();
+  event.stopImmediatePropagation();
+};
+
+/**
+ * Notices that nobody touches the title, and that somebody is there again.
+ * The touch that wakes the game does nothing else, so nobody starts a night by accident.
+ */
+export class Onlooker {
+  /** Seconds since the menu made room. */
+  private watched: number | null = null;
+  /** Seconds since anything was touched. */
+  private untouched = 0;
+  /** The event that still belongs to the touch which brought the menu back. */
+  private rest = '';
+
+  /** `onWake`: `touched` is false when nobody has pressed anything, for example when the tab is hidden. */
+  constructor(private readonly onWake: (touched: boolean) => void) {
+    // Before everybody else.
+    for (const type of ['pointerdown', 'keydown', 'keyup', 'click', 'wheel'] as const) window.addEventListener(type, (event) => this.wake(event), { capture: true });
+    window.addEventListener('pointermove', ({ movementX, movementY }) => Math.abs(movementX) + Math.abs(movementY) > 2 && this.wake(), { capture: true });
+  }
+
+  get isWatching(): boolean {
+    return this.watched !== null;
+  }
+
+  /** Time goes by on the title. True when it has been left alone long enough. */
+  wait(dt: number): boolean {
+    if (this.watched !== null) this.watched += dt;
+    else this.untouched += dt;
+    return this.watched === null && this.untouched > PATIENCE;
+  }
+
+  start(): void {
+    this.watched = 0;
+    document.body.dataset.watching = '';
+  }
+
+  /** Another panel is open now. */
+  stop(): void {
+    this.watched = null;
+    this.untouched = 0;
+    delete document.body.dataset.watching;
+  }
+
+  /** Where the camera is meanwhile. */
+  view(still: boolean): View | null {
+    return this.watched === null ? null : viewAt(this.watched, still);
+  }
+
+  /** Somebody is there. True when that has ended the watching. */
+  wake(event?: Event): boolean {
+    this.untouched = 0;
+    // The rest of the touch or the key that brought the menu back: some browsers press a button when Space goes up.
+    if (event && event.type === this.rest) {
+      this.rest = '';
+      swallow(event);
+      return false;
+    }
+    if (event && event.type !== 'keyup') this.rest = '';
+    if (this.watched === null) return false;
+    if (event) swallow(event);
+    this.rest = event?.type === 'pointerdown' ? 'click' : event?.type === 'keydown' ? 'keyup' : '';
+    this.stop();
+    this.onWake(event !== undefined);
+    return true;
+  }
+}
