@@ -1093,7 +1093,7 @@ export class Game {
     for (const { player, event } of this.sides.step(this.auto, dt)) {
       if (event.type === 'arrived') continue;
       this.stage.react(event, player === 0);
-      this.sound.react(event);
+      this.sound.react(event, player);
       if (event.type === 'hit') this.buzz(true, player);
       if (event.type === 'delivered' && event.target.gold) {
         const { name } = duel.racers[player];

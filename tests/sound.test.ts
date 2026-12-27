@@ -92,6 +92,30 @@ describe('the carol of a flight', () => {
   });
 });
 
+it('two who fly side by side are heard from their own sides, and nobody else is', () => {
+  vi.useFakeTimers();
+  vi.stubGlobal('window', globalThis);
+  const panners: { pan: { value: number } }[] = [];
+  vi.stubGlobal('AudioContext', class extends FakeContext {
+    createStereoPanner = () => {
+      const panner = { ...(this.createGain() as object), pan: { value: 0 } };
+      panners.push(panner);
+      return panner;
+    };
+  });
+  const sound = new Sound();
+  sound.unlock();
+  const hit = { type: 'hit', hearts: 1, x: 0, y: 0, s: 0 } as const;
+  sound.react(hit);
+  expect(panners).toEqual([]);
+  for (let i = 0; i < 3; i++) for (const player of [0, 1] as const) sound.react(hit, player);
+  expect(panners.map(({ pan }) => Math.sign(pan.value))).toEqual([-1, 1]);
+  const { out, effects } = sound as unknown as { out: object; effects: object };
+  expect(out).toBe(effects);
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
 it.each(['suspended', 'interrupted'])('wakes up with the next tap when it is %s', (state) => {
   // An iPhone says "interrupted" after a phone call.
   vi.stubGlobal('document', { hidden: false });
