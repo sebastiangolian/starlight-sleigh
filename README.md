@@ -3,7 +3,7 @@
 A 3D Christmas game for the browser. Fly Santa's sleigh over snowy villages at night, line up the
 ring and drop every present down its chimney before dawn.
 
-**Play: https://sebastiangolian.github.io/christmas-game/**
+**Play: https://sebastiangolian.github.io/starlight-sleigh/**
 
 ![The sleigh over Snowy Hollow](docs/pictures/flight.jpg)
 
