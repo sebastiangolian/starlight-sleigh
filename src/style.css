@@ -335,7 +335,7 @@ button:disabled { opacity: 0.35; cursor: default; }
 .pair-count small { font-size: 0.7em; opacity: 0.85; }
 .pair-count .stars { display: flex; margin-right: 0.5rem; }
 .pair-count i { opacity: 0.35; filter: grayscale(1); }
-.pair-count i.is-on { opacity: 1; filter: none; }
+.pair-count i.is-on { opacity: 1; filter: none; color: var(--gold); }
 .duel-middle p b { color: var(--gold); }
 .racer { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 0.1rem; }
 .racer[data-player='1'] { justify-items: end; text-align: right; }
@@ -345,6 +345,7 @@ button:disabled { opacity: 0.35; cursor: default; }
 .racer > b { font-size: 2.3rem; line-height: 1.2; font-variant-numeric: tabular-nums; -webkit-text-stroke: 0.2em rgb(16 14 52 / 0.72); paint-order: stroke fill; stroke-linejoin: round; }
 .own { display: inline-block; width: 0.8em; height: 0.8em; margin-right: 0.5em; border-radius: 50%; background: var(--own); border: 2px solid #fff; vertical-align: -0.05em; }
 .panel p:has(kbd) { line-height: 2.7; }
+:is(.racer p, .panel p) span:has(kbd) { white-space: nowrap; }
 .racer-more { display: flex; align-items: center; gap: 0.8rem; }
 .racer-more .tally { padding-top: 0; }
 .racer em { font-weight: 800; font-size: 1.7rem; color: var(--gold); }

@@ -26,7 +26,7 @@ export const title = (saved: Saved, today: string): string => {
     <main class="title">
       <p class="eyebrow">${seasonOf(today)}</p>
       <h1><span>Starlight</span> <span>Sleigh</span></h1>
-      <p class="lead">${nextGoal(nights, settings.level) ?? 'Fly low, line up the ring and drop every present down its chimney.'}</p>
+      <p class="lead">${nextGoal(nights, settings.level, saved.dawn) ?? 'Fly low, line up the ring and drop every present down its chimney.'}</p>
       <button type="button" class="main-button" data-action="play" data-focus>${icons.play} Start flying</button>
       <div class="others">
         ${totalStars(nights) ? todays(saved, today) : ''}
