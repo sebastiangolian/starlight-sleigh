@@ -45,10 +45,11 @@ export class Visit {
     }
   }
 
-  /** Santa helps from now on. */
-  helpForGood(): void {
-    this.meant = {};
-    Object.assign(this.saved.settings, { level: 'gentle', pair: false, single: false });
+  /** Santa helps from now on, a guest only for this visit. */
+  help(): void {
+    const helped = { level: 'gentle', pair: false, single: false } as const;
+    this.meant = this.guest ? helped : {};
+    if (!this.guest) Object.assign(this.saved.settings, helped);
   }
 
   /** Back on the title. */

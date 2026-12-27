@@ -50,6 +50,11 @@ export class PadMenu {
     return { x: either(push(0), push(2)), y: either(push(1), push(3)), closer: (pad?.buttons[7]?.value ?? 0) - (pad?.buttons[6]?.value ?? 0) };
   }
 
+  /** Whether anybody has a hand on a gamepad, whatever it presses. */
+  get isTouched(): boolean {
+    return allPads().some(([, { buttons, axes }]) => buttons.some(({ pressed }) => pressed) || axes.slice(0, 4).some((value) => Math.abs(value) > 0.5));
+  }
+
   /** `sticks`: whether the left stick moves through the menu too. */
   read(sticks = true): { move: readonly [number, number] | null; press: boolean; back: boolean; start: boolean } {
     const nothing = { move: null, press: false, back: false, start: false };

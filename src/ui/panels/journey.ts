@@ -8,7 +8,7 @@ import { beatenOn, nextOpponent } from '../../game/rivals';
 import { ENDLESS_STARS, isComplete, isOpen, totalCrowns, totalStars, type NightRecord, type Progress } from '../../progress';
 import type { Saved } from '../../store';
 import { icons } from '../icons';
-import { goalOn } from './goal';
+import { goalOn, throwsOnly } from './goal';
 import { DAWN_NAME, levels, number, rating } from './parts';
 
 /** What a night has brought so far. `isFull`: every night has three stars, so they say nothing any more. */
@@ -31,7 +31,7 @@ export const cards = ({ nights: progress, settings, daily, ...saved }: Saved, to
   /** Why this card stands out when the way on is no longer a reason. */
   const near = (id: string): string | null => {
     if (id !== here || !isComplete(progress) || settings.level === 'daring') return null;
-    const goal = goalOn(progress, id);
+    const goal = goalOn(progress, id, throwsOnly(settings));
     return goal && `<b>${goal}</b>`;
   };
   /** With three stars there is still somebody to beat. */

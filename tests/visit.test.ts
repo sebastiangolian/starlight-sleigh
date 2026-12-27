@@ -59,3 +59,15 @@ test('another tab may bring other settings', () => {
   saved.settings = { ...saved.settings, level: 'daring' };
   expect(visit.settings.level).toBe('daring');
 });
+
+test('help that a child asks for is not for the grown-up', () => {
+  const { saved, visit } = start();
+  visit.take('child');
+  visit.choose('level', 'classic');
+  visit.help();
+  expect(visit.settings.level).toBe('gentle');
+  expect(saved.settings.level).toBe('classic');
+  visit.end();
+  visit.help();
+  expect(saved.settings.level).toBe('gentle');
+});

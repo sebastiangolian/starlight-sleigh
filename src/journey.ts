@@ -95,6 +95,9 @@ const fuller = (a: Logbook, b: Logbook): Logbook => ({
 
 const isNew = (nights: Progress): boolean => !Object.keys(nights).length;
 
+/** What the save becomes when a journey arrives. How far two came on another device was reached by two whose names the link does not tell. */
+export const unpacked = (here: Luggage, there: Luggage): Luggage & { crew?: string } => ({ ...joined(here, there), ...(there.valleys > here.valleys ? { crew: '' } : {}) });
+
 /** The best of both journeys. Nothing that was reached on either device is lost. */
 export const joined = (here: Luggage, there: Luggage): Luggage => ({
   nights: bestOf(here.nights, there.nights),

@@ -51,12 +51,14 @@ export class Onlooker {
   private untouched = 0;
   /** The event that still belongs to the touch which brought the menu back. */
   private rest = '';
+  /** How far the mouse has gone without a stop, and when it moved last. */
+  private readonly moved = { far: 0, at: 0 };
 
   /** `onWake`: `touched` is false when nobody has pressed anything, for example when the tab is hidden. */
   constructor(private readonly onWake: (touched: boolean) => void) {
     // Before everybody else.
     for (const type of ['pointerdown', 'keydown', 'keyup', 'click', 'wheel'] as const) window.addEventListener(type, (event) => this.wake(event), { capture: true });
-    window.addEventListener('pointermove', ({ movementX, movementY }) => Math.abs(movementX) + Math.abs(movementY) > 2 && this.wake(), { capture: true });
+    window.addEventListener('pointermove', (event) => this.move(event), { capture: true });
   }
 
   get isWatching(): boolean {
@@ -90,18 +92,37 @@ export class Onlooker {
   /** Somebody is there. True when that has ended the watching. */
   wake(event?: Event): boolean {
     this.untouched = 0;
-    // The rest of the touch or the key that brought the menu back: some browsers press a button when Space goes up.
-    if (event && event.type === this.rest) {
-      this.rest = '';
-      swallow(event);
+    if (this.isRest(event)) {
+      swallow(event!);
       return false;
     }
-    if (event && event.type !== 'keyup') this.rest = '';
     if (this.watched === null) return false;
-    if (event) swallow(event);
-    this.rest = event?.type === 'pointerdown' ? 'click' : event?.type === 'keydown' ? 'keyup' : '';
+    const type = event?.type;
+    // A click without a touch comes from a screen reader: whoever uses one has read the menu all the time and means the button.
+    if (type === 'pointerdown' || type === 'keydown') swallow(event!);
+    this.rest = type === 'pointerdown' ? 'click' : type === 'keydown' ? `key ${(event as KeyboardEvent).code}` : '';
     this.stop();
-    this.onWake(event !== undefined);
+    this.onWake(type === 'pointerdown' || type === 'keydown' || type === 'click');
     return true;
+  }
+
+  /** Whether this still belongs to the touch or the key that brought the menu back: a key that is held presses buttons too, and Space does it when it goes up. */
+  private isRest(event?: Event): boolean {
+    const type = event?.type;
+    if (type === 'pointermove' || type === 'wheel') return false;
+    const { rest } = this;
+    const isKey = (type === 'keydown' || type === 'keyup') && rest === `key ${(event as KeyboardEvent).code}`;
+    if (isKey && type === 'keydown' && (event as KeyboardEvent).repeat) return true;
+    // The end of it, or something new.
+    if (type !== 'keyup' || isKey) this.rest = '';
+    return (isKey && type === 'keyup') || (type === 'click' && rest === 'click');
+  }
+
+  /** A slow hand counts as well, but not a mouse that trembles because somebody walks by. */
+  private move(event: PointerEvent): void {
+    if (event.timeStamp - this.moved.at > 500) this.moved.far = 0;
+    this.moved.at = event.timeStamp;
+    this.moved.far += Math.abs(event.movementX) + Math.abs(event.movementY);
+    if (this.moved.far > 8) this.wake(event);
   }
 }

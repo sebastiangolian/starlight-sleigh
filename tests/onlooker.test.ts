@@ -47,7 +47,7 @@ const page = () => {
   const onlooker = new Onlooker((touched) => woken.push(touched));
   const heard: string[] = [];
   for (const type of ['pointerdown', 'keydown', 'keyup', 'click']) target.addEventListener(type, () => heard.push(type));
-  const send = (type: string) => target.dispatchEvent(new Event(type, { cancelable: true }));
+  const send = (type: string, more: object = {}) => target.dispatchEvent(Object.assign(new Event(type, { cancelable: true }), more));
   return { onlooker, woken, heard, send };
 };
 
@@ -86,6 +86,51 @@ test('a touch that became a swipe takes nothing from the next key', () => {
   send('keydown');
   send('click');
   expect(heard).toEqual(['keydown', 'click']);
+});
+
+test('a key that is held does nothing until it is pressed again', () => {
+  const { onlooker, heard, send } = page();
+  onlooker.start();
+  send('keydown', { code: 'Enter' });
+  send('keydown', { code: 'Enter', repeat: true });
+  send('keydown', { code: 'Enter', repeat: true });
+  send('keyup', { code: 'Enter' });
+  expect(heard).toEqual([]);
+  send('keydown', { code: 'Enter' });
+  expect(heard).toEqual(['keydown']);
+});
+
+test('the button that a screen reader presses is meant', () => {
+  const { onlooker, woken, heard, send } = page();
+  onlooker.start();
+  send('click');
+  expect(heard).toEqual(['click']);
+  expect(woken).toEqual([true]);
+});
+
+test('a slow mouse wakes it, one that only trembles does not', () => {
+  const { onlooker, send } = page();
+  onlooker.start();
+  for (let i = 0; i < 20; i++) send('pointermove', { movementX: 1, movementY: 0 });
+  expect(onlooker.isWatching).toBe(false);
+  const other = page();
+  other.onlooker.start();
+  const now = vi.spyOn(Event.prototype, 'timeStamp', 'get');
+  for (let i = 1; i <= 20; i++) {
+    now.mockReturnValue(i * 1000);
+    other.send('pointermove', { movementX: 1, movementY: 0 });
+  }
+  now.mockRestore();
+  expect(other.onlooker.isWatching).toBe(true);
+});
+
+test('a gamepad after a swipe loses no press', () => {
+  const { onlooker, heard, send } = page();
+  onlooker.start();
+  send('pointerdown');
+  onlooker.wake();
+  send('click');
+  expect(heard).toEqual(['click']);
 });
 
 test('a hidden tab wakes it without a touch', () => {

@@ -1,4 +1,5 @@
 import type { Level } from './game/rules';
+import { isThrown, wishesOf, type Wish } from './game/wishes';
 import { ENDLESS, NIGHTS, type Night } from './game/nights';
 import { sleighById, SLEIGHS, type SleighLook } from './game/sleighs';
 import { RATING_STEPS, type Result } from './game/rating';
@@ -46,7 +47,7 @@ export const nextNight = (progress: Progress): Night =>
  * What the map offers first: the way on, or, when every night has a star, the night that needs the fewest presents for another one.
  * On daring flights the way on leads to the crowns that are missing.
  */
-export const suggested = (progress: Progress, level: Level, last: string | null): string => {
+export const suggested = (progress: Progress, level: Level, last: string | null, single = false): string => {
   const way = nextNight(progress);
   if (!progress[way.id]?.rating) return way.id;
   // Another flight of today or without an end.
@@ -55,16 +56,21 @@ export const suggested = (progress: Progress, level: Level, last: string | null)
   const distance = ({ id }: Night): number => (missingFor(progress[id], level) ?? UNKNOWN) + (id === last ? 3 : 0);
   const open = NIGHTS.filter(({ id }) => (level === 'daring' ? !progress[id]?.crown : (progress[id]?.rating ?? 0) < 3));
   if (open.length) return open.reduce((best, night) => (distance(night) < distance(best) ? night : best)).id;
-  return (level === 'daring' ? null : stillOpen(progress, last)?.id) ?? last ?? way.id;
+  return (level === 'daring' ? null : stillOpen(progress, last, single)?.id) ?? last ?? way.id;
 };
 
+/** The letters to a night that nobody has answered. `single`: only those that One button can answer. */
+export const openLetters = (progress: Progress, id: string, single = false): Wish[] => wishesOf(id).filter((wish, i) => !progress[id]?.wishes?.includes(i) && (!single || isThrown(wish)));
+
 /** What a night still has for somebody with every star: letters first, then wreaths. Not the night that was flown last, if there is another. */
-export const stillOpen = (progress: Progress, last: string | null = null): { id: string; letters: number } | null => {
-  const letters = ({ id }: Night): number => 3 - (progress[id]?.wishes?.length ?? 0);
+export const stillOpen = (progress: Progress, last: string | null = null, single = false): { id: string; letters: number } | null => {
+  const letters = ({ id }: Night): number => openLetters(progress, id, single).length;
   const others = (nights: Night[]): Night[] => (nights.length > 1 ? nights.filter(({ id }) => id !== last) : nights);
   const asked = others(NIGHTS.filter((night) => letters(night) > 0));
   // The fewest letters first: they are the next small success.
   if (asked.length) return asked.map((night) => ({ id: night.id, letters: letters(night) })).reduce((best, night) => (night.letters < best.letters ? night : best));
+  // Santa steers through the wreaths by himself there.
+  if (single) return null;
   const [wreaths] = others(NIGHTS.filter(({ id }) => !progress[id]?.wreaths));
   return wreaths ? { id: wreaths.id, letters: 0 } : null;
 };
