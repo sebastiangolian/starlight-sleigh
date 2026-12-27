@@ -332,6 +332,9 @@ export const endlessNight = (seed: number): Night => {
   return { ...ENDLESS, seed, lands: [...lands.slice(first), ...lands.slice(0, first)] };
 };
 
+/** For somebody who only looks on: slowly through all lands, without anything that hurries. */
+export const quietNight = (seed: number): Night => ({ ...endlessNight(seed), id: 'quiet', speed: [18, 18], hazardGap: [190, 190], magpieAt: undefined, changing: false });
+
 /** The same night for people who know it: faster, closer to everything dangerous, and more of it. */
 export const daringNight = (night: Night): Night => {
   const scale = ([start, end]: Ramp, by: number): Ramp => [start * by, end * by];

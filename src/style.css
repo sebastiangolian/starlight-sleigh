@@ -200,6 +200,11 @@ body[data-state='ending'] .hud :is(.round, .throw, .hint, .powers) { opacity: 0;
 
 .eyebrow { margin: 0; color: var(--gold); font-weight: 650; }
 .title .eyebrow { text-shadow: 0 1px 8px rgb(5 10 35 / 0.95), 0 0 2px rgb(5 10 35 / 0.8); }
+.menus { transition: opacity 0.5s; }
+/* Nobody has touched anything for a while. */
+body[data-watching] { cursor: none; }
+body[data-watching] .menus { opacity: 0; transition: opacity 2.5s; }
+body[data-watching] .scene { cursor: none; }
 .title { text-align: center; display: grid; justify-items: center; gap: 0.9rem; }
 .title h1 { font-family: var(--display); font-weight: 700; font-size: clamp(3.2rem, 11vw, 8rem); line-height: 0.9; margin: 0.1em 0; letter-spacing: -0.025em; }
 .title h1 span { display: inline-block; background: linear-gradient(#ffffff 30%, #ffe9b0 55%, #ffc24a); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0.04em 0.02em rgb(90 20 40 / 0.65)) drop-shadow(0 0 0.35em rgb(255 200 90 / 0.4)); padding: 0 0.04em 0.12em; }
