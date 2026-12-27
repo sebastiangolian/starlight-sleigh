@@ -20,7 +20,7 @@ import { escape } from './text';
 
 type Switch = 'music' | 'effects';
 
-export type Action = 'play' | 'resume' | 'retry' | 'title' | 'map' | 'next' | 'fly' | 'workshop' | 'stable' | 'tree' | 'calendar' | 'month' | 'sleigh' | 'team' | 'picture' | 'postcard' | 'greeting' | 'save' | 'share' | 'challenge' | 'accept' | 'result' | 'gather' | 'gentle' | 'child' | 'dare' | 'usual' | 'home' | 'pair' | 'single' | 'two' | 'duel' | 'duo' | 'party' | 'ready' | 'continue' | 'give-up' | 'end-party' | 'leave-turn' | 'level' | 'camera' | 'look' | 'snap' | 'paused' | 'carry' | 'screen' | 'unpack' | 'wrap' | 'give' | 'try' | 'unwrap' | Switch;
+export type Action = 'play' | 'resume' | 'retry' | 'title' | 'map' | 'next' | 'fly' | 'workshop' | 'stable' | 'tree' | 'calendar' | 'month' | 'sleigh' | 'team' | 'picture' | 'postcard' | 'greeting' | 'save' | 'share' | 'challenge' | 'accept' | 'result' | 'gather' | 'gentle' | 'child' | 'dare' | 'usual' | 'home' | 'pair' | 'single' | 'two' | 'duel' | 'duo' | 'party' | 'ready' | 'continue' | 'give-up' | 'end-party' | 'leave-turn' | 'level' | 'camera' | 'look' | 'snap' | 'paused' | 'carry' | 'screen' | 'install' | 'unpack' | 'wrap' | 'give' | 'try' | 'unwrap' | Switch;
 
 /** Milliseconds without a press until the result listens, and the longest it waits for them. */
 const QUIET = 700;
@@ -124,6 +124,15 @@ export class Menus {
   /** The browser has given the whole screen, or taken it back. */
   showScreen(full: boolean): void {
     this.element.querySelector('[data-action="screen"]')?.setAttribute('aria-pressed', String(full));
+  }
+
+  /** The browser can install the game now, or not any more. */
+  showInstall(can: boolean): void {
+    const button = this.element.querySelector<HTMLElement>('[data-action="install"]');
+    if (!button) return;
+    const hadFocus = button === document.activeElement;
+    button.hidden = !can;
+    if (!can && hadFocus) this.focusFirst();
   }
 
   map(saved: Saved, today: string, here: string, focus: string): void {
@@ -351,11 +360,15 @@ export class Menus {
 
   /** Something went wrong before the title. */
   notice(text: string): void {
+    // The same words again are not a second paper.
+    this.element.querySelector('.notice')?.remove();
     const item = document.createElement('p');
     item.className = 'notice';
     item.setAttribute('role', 'alert');
     item.textContent = text;
     this.element.querySelector('.title')?.append(item);
+    // On a small phone it would be below the edge.
+    item.scrollIntoView({ block: 'nearest' });
   }
 
   showCard(address: string): void {

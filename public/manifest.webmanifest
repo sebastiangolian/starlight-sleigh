@@ -16,5 +16,30 @@
     { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
     { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "screenshots": [
+    { "src": "screens/wide-village.jpg", "sizes": "1280x720", "type": "image/jpeg", "form_factor": "wide", "label": "Throw the present when the ring turns green" },
+    { "src": "screens/wide-candy.jpg", "sizes": "1280x720", "type": "image/jpeg", "form_factor": "wide", "label": "Ten nights, from a snowy village to the North Pole" },
+    { "src": "screens/phone-village.jpg", "sizes": "780x1688", "type": "image/jpeg", "form_factor": "narrow", "label": "Steer with one finger, tap to throw" },
+    { "src": "screens/phone-map.jpg", "sizes": "780x1688", "type": "image/jpeg", "form_factor": "narrow", "label": "The journey of one Christmas night" },
+    { "src": "screens/phone-candy.jpg", "sizes": "780x1688", "type": "image/jpeg", "form_factor": "narrow", "label": "Every land has its own houses and its own carol" }
+  ],
+  "shortcuts": [
+    {
+      "name": "Today's flight",
+      "description": "A new flight every day",
+      "url": "./?go=today",
+      "icons": [
+        { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }
+      ]
+    },
+    {
+      "name": "Play together",
+      "description": "Take turns or fly side by side",
+      "url": "./?go=together",
+      "icons": [
+        { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }
+      ]
+    }
   ]
 }

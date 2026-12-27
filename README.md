@@ -77,7 +77,7 @@ F, or the button on the title and in the pause, gives the game the whole screen.
 
 Music and sounds have their own volume on the title screen and in the pause.
 
-The game can be installed from the browser and then works offline.
+**Install the game** on the title puts it on the home screen or the desktop, without the bars of the browser. It then starts without a network too, and a long press on its icon leads straight to today's flight or to Play together. On an iPhone or iPad the Share menu does it: Add to Home Screen.
 
 ## How it is made
 

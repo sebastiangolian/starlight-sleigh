@@ -21,6 +21,7 @@ import { otherSleigh, sleighById } from './game/sleighs';
 import { teamById } from './game/teams';
 import { Trace, type Rival } from './game/trace';
 import { courseOf, keep, longestKey } from './homecoming';
+import { takeDoor } from './doors';
 import { Inbox } from './inbox';
 import { Input } from './input';
 import { joined, writeJourney, type Luggage } from './journey';
@@ -40,6 +41,7 @@ import { Orbit, type OrbitStep } from './ui/orbit';
 import { Menus, type Action } from './ui/menus';
 import type { WishState } from './ui/panels/parts';
 import { escape } from './ui/text';
+import { BY_HAND, install, installable, onInstallable } from './ui/install';
 import { canFill, isFull, toggleFull } from './ui/screen';
 import { canShareFiles, sendLink, sendPicture, sendsPictures } from './ui/sending';
 
@@ -190,12 +192,23 @@ export class Game {
     });
     setInterval(() => this.turnDay(), 60_000);
     onSavedElsewhere((saved) => this.adopt(saved));
+    onInstallable(() => this.menus.showInstall(installable() !== null));
     window.addEventListener('hashchange', () => {
       // Said on the title, at once when nothing else is going on.
       if (!this.receive() && this.inbox.damage && this.idle && !this.party && this.state !== 'gather') this.enter('title');
     });
     this.flight = this.demo();
-    if (!this.receive()) this.enter('title');
+    const door = takeDoor();
+    if (!this.receive()) {
+      this.enter('title');
+      if (door === 'together') this.enter('gather');
+      // The way in for somebody who has never flown is the first night.
+      if (door === 'today' && totalStars(this.saved.nights)) {
+        this.start('daily');
+        // The app has just opened: a moment to take the hands to the controls.
+        this.hold = READY;
+      }
+    }
     this.stage.renderer.setAnimationLoop((now) => this.frame(now));
   }
 
@@ -502,6 +515,7 @@ export class Game {
     if (action === 'carry') return void this.carry();
     if (action === 'give') return void this.give();
     if (action === 'screen') return void toggleFull();
+    if (action === 'install') return void this.install();
     if (action === 'picture') {
       const { settings } = this.saved;
       settings.picture = PICTURES[(PICTURES.indexOf(settings.picture) + 1) % PICTURES.length]!;
@@ -945,6 +959,12 @@ export class Game {
       opensNext: next !== undefined && !isOpen(this.saved.nights, next),
     });
     for (let n = 1; n <= result.rating; n++) this.sound.award(n);
+  }
+
+  private async install(): Promise<void> {
+    if (installable() === 'by-hand') return this.menus.notice(BY_HAND);
+    await install();
+    this.menus.showInstall(installable() !== null);
   }
 
   /** In the workshop the camera looks closely at the sleigh or the tree, in the part of the window that is free. */
